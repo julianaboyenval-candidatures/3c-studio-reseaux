@@ -19,7 +19,7 @@ GRAPH = "https://graph.facebook.com/v21.0"
 PARIS = zoneinfo.ZoneInfo("Europe/Paris")
 AVANCE_MIN, RETARD_MAX_H = 10, 26
 TEST = "--test" in sys.argv
-NOMS = {"zp": ("ze pizza",), "fr": ("fourchette",)}  # repérage des Pages par leur nom
+NOMS = {"zp": ("ze pizza", "zepizza"), "fr": ("fourchette", "roulette", "f&r")}  # repérage des Pages par leur nom
 
 
 def log(**kw):
@@ -50,7 +50,7 @@ def comptes(settings):
         raise RuntimeError("AGENCY_META_TOKEN manquant")
     pages = graph("GET", "me/accounts", tok, fields="id,name,access_token,instagram_business_account{id,username}", limit="100").get("data", [])
     ids = settings.get("metaPages") or {}
-    out = {}
+    out = {"_vues": [x["name"] for x in pages]}
     for acc, mots in NOMS.items():
         p = next((x for x in pages if x["id"] == ids.get(acc)), None) or next((x for x in pages if any(m in x["name"].lower() for m in mots)), None)
         if not p:
@@ -133,11 +133,12 @@ def main():
 
     try:
         acc = comptes(settings)
+        vues = acc.pop("_vues", [])
         for k, a in acc.items():
             log(compte=k, page=a["page_name"], instagram=a["ig_name"] or "AUCUN")
         manque = [k for k in NOMS if k not in acc]
         if manque:
-            log(attention=f"Pages introuvables avec cette clé : {', '.join(manque)}")
+            log(attention=f"Pages introuvables avec cette clé : {', '.join(manque)}", pages_vues=vues)
     except Exception as e:
         log(erreur_meta=str(e)); log(resume={"publies": 0, "erreurs": 1, "probleme_acces": str(e)})
         return 2

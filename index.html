@@ -593,7 +593,8 @@ function viewInfos(){
 var MOIS_MIN=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 function dShort(s){if(!s)return "";var p=String(s).split("-");return (+p[2]===1?"1er":String(+p[2]))+" "+MOIS_MIN[+p[1]-1];}
 function addDays(s,n){var p=String(s).split("-");var d=new Date(+p[0],+p[1]-1,+p[2]+n);return ymd(d);}
-function pizzaFolder(z){return "Pizza du moment - "+(z.from?dShort(z.from):"?")+" au "+(z.to?dShort(z.to):"?")+" - "+(z.name||"Nom");}
+function dSlash(s){if(!s)return "?";var p=String(s).split("-");return p[2]+"/"+p[1]+"/"+p[0];}
+function pizzaFolder(z){return "PDM - "+dSlash(z.from)+" - "+dSlash(z.to)+" - "+(z.name||"Nom");}
 function pizzaState(z){var t=ymd(new Date());if(z.to&&z.to<t)return ["Terminée","s-refuse"];if(z.from&&z.from<=t)return ["En ce moment","s-valide"];return ["À venir","s-propose"];}
 function viewPizzas(){
   var sh=state.shooting||{}; var t=ymd(new Date()); var rd=+sh.remindDays||21;

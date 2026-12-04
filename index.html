@@ -615,7 +615,7 @@ function viewPizzas(){
     '<p class="muted">Une fiche par pizza du moment (Ze Pizza). Claude s\'en sert pour le calendrier : post le jour de la sortie, puis un Reel avec les vidéos, puis un rappel une semaine avant la fin. Range les photos et vidéos du shooting dans le Drive, sous-dossier ZP, dans le dossier au nom indiqué sur la fiche.</p>';
   var cards=!l.length?'<div class="empty"><strong>Aucune pizza du moment enregistrée</strong><span>Ajoute la pizza en cours (nom, dates, ingrédients) : Claude préparera les publications à partir de là.</span></div>':
     '<div class="cards">'+l.map(function(z){var s=pizzaState(z);var n=state.posts.filter(function(p){return p.pizzaId===z.id;}).length;
-      var ph=(state.photos||[]).filter(function(x){return x.account==="zp"&&String(x.name||x.folder||"").toLowerCase().indexOf(String(z.name||"#").toLowerCase())>=0;});
+      var ph=(state.photos||[]).filter(function(x){return x.account==="zp"&&(String(x.folder||"")+" "+String(x.name||"")).toLowerCase().indexOf(String(z.name||"#").toLowerCase())>=0;});
       var im=ph.length?(safeUrl(ph[0].thumbUrl)||safeUrl(ph[0].mediaUrl)):"";
       return '<article class="card">'+(im?'<div class="vis" style="aspect-ratio:16/9"><img alt="" src="'+esc(im)+'"></div>':"")+'<div class="body"><div class="row" style="justify-content:space-between"><h3>🍕 '+esc(z.name||"Sans nom")+'</h3><span class="pill '+s[1]+'">'+s[0]+'</span></div>'+
       '<div class="meta"><span>Du '+esc(frDate(z.from))+' au '+esc(frDate(z.to))+'</span>'+(z.price?'<span>'+esc(z.price)+'</span>':"")+'</div>'+

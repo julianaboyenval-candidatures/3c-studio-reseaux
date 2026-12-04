@@ -312,6 +312,7 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
     <a href="#calendrier"><i>🏠</i>Tableau de bord</a>
     <a href="#valider"><i>✅</i>À valider</a>
     <div class="nlab">Création</div>
+    <a href="#pizzas"><i>🍕</i>Pizzas du moment</a>
     <a href="#studio"><i>🎬</i>Studio</a>
     <a href="#photos"><i>📸</i>Photothèque</a>
     <div class="nlab">Sources</div>
@@ -345,7 +346,7 @@ var DEFAULTS = {
   rhythmZp:2, rhythmFr:1, slotsZp:"mar 18:30, ven 11:30", slotsFr:"jeu 12:00"
 };
 
-var state = {posts:[], months:{}, infos:[], photos:[], settings:Object.assign({},DEFAULTS),
+var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, settings:Object.assign({},DEFAULTS),
   month:null, filter:{zp:true,fr:true}, ready:false, db:null, mcp:null};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -410,6 +411,8 @@ function boot(){
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
     db.collection("infos").onSnapshot(function(s){state.infos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("questions").onSnapshot(function(s){state.questions=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("pizzas").onSnapshot(function(s){state.pizzas=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("meta").doc("shooting").onSnapshot(function(s){state.shooting=(s.exists&&s.data())||{};render();},onErr);
     db.collection("photos").onSnapshot(function(s){state.photos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("meta").doc("settings").onSnapshot(function(s){state.settings=Object.assign({},DEFAULTS,(s.exists&&s.data())||{});render();},onErr);
   }).catch(function(){clearTimeout(timer);state.ready=true;render();});
@@ -418,7 +421,7 @@ function boot(){
 function onErr(e){document.getElementById("conn").textContent="Erreur de lecture : "+(e&&e.message||"");state.ready=true;render();}
 
 /* ---------- rendu ---------- */
-function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
+function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","pizzas","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
 function monthPosts(k){return state.posts.filter(function(p){return (p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});}
 function visible(list){return list.filter(function(p){return state.filter[p.account]!==false;});}
 
@@ -438,6 +441,7 @@ function render(){
   if(r==="calendrier")html=heroHtml()+questionsPanel()+viewCal();
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
+  else if(r==="pizzas")html=viewPizzas();
   else if(r==="photos")html=viewPhotos();
   else html=viewReglages();
   app.innerHTML=html;
@@ -583,6 +587,54 @@ function viewInfos(){
       '<ul>'+items.map(function(it){return '<li>'+(it.account&&ACC[it.account]?'<span class="dot '+esc(it.account)+'"></span> ':"")+'<b>'+esc(it.title||"")+'</b>'+(it.when?' <span class="note">('+esc(it.when)+')</span>':"")+(it.detail?" — "+esc(it.detail):"")+'</li>';}).join("")+'</ul>'+
       (i.text&&!items.length?'<p style="white-space:pre-wrap">'+esc(i.text)+'</p>':"")+'</section>';
   }).join("")+'</div>';
+}
+
+/* ---------- pizzas du moment (Ze Pizza) ---------- */
+var MOIS_MIN=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+function dShort(s){if(!s)return "";var p=String(s).split("-");return (+p[2]===1?"1er":String(+p[2]))+" "+MOIS_MIN[+p[1]-1];}
+function addDays(s,n){var p=String(s).split("-");var d=new Date(+p[0],+p[1]-1,+p[2]+n);return ymd(d);}
+function pizzaFolder(z){return "Pizza du moment - "+(z.from?dShort(z.from):"?")+" au "+(z.to?dShort(z.to):"?")+" - "+(z.name||"Nom");}
+function pizzaState(z){var t=ymd(new Date());if(z.to&&z.to<t)return ["Terminée","s-refuse"];if(z.from&&z.from<=t)return ["En ce moment","s-valide"];return ["À venir","s-propose"];}
+function viewPizzas(){
+  var sh=state.shooting||{}; var t=ymd(new Date()); var rd=+sh.remindDays||21;
+  var remind=sh.date?addDays(sh.date,-rd):"";
+  var st=!sh.date?'<span class="note">Aucune date : ajoute la date du prochain shooting pour recevoir le rappel.</span>':
+    sh.done?'<span class="pill s-valide">Shooting fait ✓</span>':
+    sh.reminderSentAt?'<span class="pill s-valide">Rappel envoyé le '+esc(frDate(String(sh.reminderSentAt).slice(0,10)))+'</span>':
+    '<span class="pill s-propose">Rappel prévu le '+esc(frDate(remind))+'</span>';
+  var shoot='<section class="panel" style="margin-bottom:20px"><div class="row"><h2>📸 Prochain shooting</h2><div class="spacer"></div>'+st+'</div>'+
+    '<p class="muted">'+rd+' jours avant le shooting, tu reçois un mail « pense à demander à Nathalie la liste des pizzas du moment », et un message tout prêt pour Nathalie t\'attend dans l\'appli (c\'est toi qui l\'envoies).</p>'+
+    '<div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">'+
+    '<label for="sh-date">Date du shooting<input type="date" id="sh-date" value="'+esc(sh.date||"")+'"></label>'+
+    '<label for="sh-rd">Rappel (jours avant)<select id="sh-rd">'+[14,21,28].map(function(n){return '<option value="'+n+'"'+(n===rd?" selected":"")+'>'+n+' jours ('+(n/7)+' sem.)</option>';}).join("")+'</select></label>'+
+    '<label for="sh-note" style="flex:1;min-width:200px">Note<input id="sh-note" value="'+esc(sh.note||"")+'" placeholder="Lieu, photographe, pizzas prévues…"></label>'+
+    '<button class="primary" data-act="saveshoot">Enregistrer</button>'+(sh.date&&!sh.done&&sh.date<=t?'<button data-act="shootdone">Le shooting est fait</button>':"")+'</div></section>';
+  var l=(state.pizzas||[]).slice().sort(function(a,b){return String(b.from||"").localeCompare(String(a.from||""));});
+  var head='<div class="row"><h1>Pizzas du moment</h1><div class="spacer"></div><button class="primary" data-act="newpizza">＋ Ajouter une pizza</button></div>'+
+    '<p class="muted">Une fiche par pizza du moment (Ze Pizza). Claude s\'en sert pour le calendrier : post le jour de la sortie, puis un Reel avec les vidéos, puis un rappel une semaine avant la fin. Range les photos et vidéos du shooting dans le Drive, sous-dossier ZP, dans le dossier au nom indiqué sur la fiche.</p>';
+  var cards=!l.length?'<div class="empty"><strong>Aucune pizza du moment enregistrée</strong><span>Ajoute la pizza en cours (nom, dates, ingrédients) : Claude préparera les publications à partir de là.</span></div>':
+    '<div class="cards">'+l.map(function(z){var s=pizzaState(z);var n=state.posts.filter(function(p){return p.pizzaId===z.id;}).length;
+      var ph=(state.photos||[]).filter(function(x){return x.account==="zp"&&String(x.name||x.folder||"").toLowerCase().indexOf(String(z.name||"#").toLowerCase())>=0;});
+      var im=ph.length?(safeUrl(ph[0].thumbUrl)||safeUrl(ph[0].mediaUrl)):"";
+      return '<article class="card">'+(im?'<div class="vis" style="aspect-ratio:16/9"><img alt="" src="'+esc(im)+'"></div>':"")+'<div class="body"><div class="row" style="justify-content:space-between"><h3>🍕 '+esc(z.name||"Sans nom")+'</h3><span class="pill '+s[1]+'">'+s[0]+'</span></div>'+
+      '<div class="meta"><span>Du '+esc(frDate(z.from))+' au '+esc(frDate(z.to))+'</span>'+(z.price?'<span>'+esc(z.price)+'</span>':"")+'</div>'+
+      (z.ingredients?'<div class="cap"><b>Ingrédients :</b> '+esc(z.ingredients)+'</div>':"")+(z.pitch?'<div class="why">'+esc(z.pitch)+'</div>':"")+(z.notes?'<div class="note">'+esc(z.notes)+'</div>':"")+
+      '<div class="note">📁 Dossier Drive : « '+esc(z.folder||pizzaFolder(z))+' » · '+ph.length+' photo'+(ph.length>1?"s":"")+'/vidéo'+(ph.length>1?"s":"")+' · '+n+' publication'+(n>1?"s":"")+' prévue'+(n>1?"s":"")+'</div></div>'+
+      '<div class="acts"><button data-act="editpizza" data-pz="'+esc(z.id)+'">Modifier</button><button data-act="delpizza" data-pz="'+esc(z.id)+'">Supprimer</button></div></article>';}).join("")+'</div>';
+  return shoot+head+cards;
+}
+function pizzaSheet(z){
+  z=z||{}; var el=document.getElementById("sheet");
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Pizza du moment"><div class="row"><h2>'+(z.id?"Modifier la pizza":"Nouvelle pizza du moment")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
+    '<label for="z-name">Nom<input id="z-name" value="'+esc(z.name||"")+'" placeholder="Ex. : Moutarde"></label>'+
+    '<div class="row" style="gap:12px"><label for="z-from" style="flex:1">Début<input type="date" id="z-from" value="'+esc(z.from||"")+'"></label><label for="z-to" style="flex:1">Fin<input type="date" id="z-to" value="'+esc(z.to||"")+'"></label></div>'+
+    '<label for="z-ing">Ingrédients<textarea id="z-ing" placeholder="Base crème, mozzarella, poulet, confit d\'oignon, moutarde à l\'ancienne…">'+esc(z.ingredients||"")+'</textarea></label>'+
+    '<label for="z-price">Prix (facultatif)<input id="z-price" value="'+esc(z.price||"")+'" placeholder="Ex. : 13,90 €"></label>'+
+    '<label for="z-pitch">Ce qu\'il faut mettre en avant<textarea id="z-pitch" placeholder="Ex. : douce et relevée, parfaite pour l\'hiver…">'+esc(z.pitch||"")+'</textarea></label>'+
+    '<label for="z-notes">Notes pour Claude (facultatif)<textarea id="z-notes" placeholder="Ex. : pas de Reel, insister sur la sauce…">'+esc(z.notes||"")+'</textarea></label>'+
+    '<p class="note">Dossier Drive à créer dans ZP : le nom est proposé automatiquement d\'après le nom et les dates.</p>'+
+    '<button class="primary" data-act="savepizza" data-pz="'+esc(z.id||"")+'">Enregistrer</button></div></div>';
+  el.hidden=false;
 }
 
 function viewPhotos(){
@@ -953,6 +1005,22 @@ document.addEventListener("click",function(ev){
     setDoc("meta","settings",s).then(function(){toast("Réglages enregistrés");}).catch(err);return;}
   if(a==="clearex"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer : supprimer les exemples";return;}
     var ex=state.posts.filter(function(x){return x.example;});Promise.all(ex.map(function(x){return state.db.collection("posts").doc(x.id).delete();})).then(function(){toast("Exemples supprimés");}).catch(err);return;}
+  if(a==="newpizza"){pizzaSheet(null);return;}
+  if(a==="editpizza"){var zz=(state.pizzas||[]).filter(function(x){return x.id===t.getAttribute("data-pz");})[0];if(zz)pizzaSheet(zz);return;}
+  if(a==="delpizza"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
+    state.db.collection("pizzas").doc(t.getAttribute("data-pz")).delete().then(function(){toast("Pizza supprimée");}).catch(err);return;}
+  if(a==="savepizza"){var zn=val("z-name").trim(),zf=val("z-from"),zt=val("z-to");if(!zn||!zf||!zt){toast("Nom, début et fin obligatoires");return;}if(zt<zf){toast("La fin est avant le début");return;}
+    var zid=t.getAttribute("data-pz")||("pz-"+zf+"-"+zn.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));
+    var zd={name:zn,from:zf,to:zt,ingredients:val("z-ing").trim(),price:val("z-price").trim(),pitch:val("z-pitch").trim(),notes:val("z-notes").trim(),updatedAt:new Date().toISOString()};
+    zd.folder=pizzaFolder(zd);
+    var old=(state.pizzas||[]).filter(function(x){return x.id===zid;})[0];
+    (old?save("pizzas",zid,zd):setDoc("pizzas",zid,Object.assign({createdAt:new Date().toISOString()},zd))).then(function(){closeSheet();toast("Pizza enregistrée");}).catch(err);return;}
+  if(a==="saveshoot"){var sd=val("sh-date");var cur=state.shooting||{};
+    var nd={date:sd,remindDays:+val("sh-rd")||21,note:val("sh-note").trim(),updatedAt:new Date().toISOString()};
+    if(sd!==cur.date){nd.reminderSentAt="";nd.done=false;}else{nd.reminderSentAt=cur.reminderSentAt||"";nd.done=!!cur.done;}
+    setDoc("meta","shooting",nd).then(function(){toast(sd?"Shooting enregistré":"Date effacée");}).catch(err);return;}
+  if(a==="shootdone"){var c2=Object.assign({},state.shooting||{},{done:true,doneAt:new Date().toISOString()});
+    setDoc("meta","shooting",c2).then(function(){toast("Bravo ! Ajoute les pizzas et range les photos dans le Drive");}).catch(err);return;}
   if(a==="newinfo"){var el=document.getElementById("sheet");
     el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Nouvelle info"><div class="row"><h2>Ajouter une info</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
       '<label for="i-sub">Titre<input id="i-sub" placeholder="Ex. : Nouvelle pizza de février"></label><label for="i-acc">Compte<select id="i-acc"><option value="zp">Ze Pizza</option><option value="fr">Fourchette &amp; Roulette</option></select></label>'+

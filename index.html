@@ -843,7 +843,7 @@ function reviewSheet(p){
     '<p class="note">'+esc(p.theme||"")+' · '+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</p>'+media+
     (reel?'<button class="primary" data-act="rvpin">📍 Commenter à <span id="rv-t">0:00</span></button><p class="note">Mets en pause où ça ne va pas, puis écris ce que tu veux changer, comme à un monteur. Pas besoin de toucher au montage : Claude refait la vidéo.</p>':
       '<p class="note">Écris ce que tu veux changer, comme à un graphiste : Claude refait le visuel.</p>')+
-    '<div id="rv-form" '+(reel?"hidden":"")+' class="panel" style="padding:12px;display:grid;gap:8px">'+
+    '<div id="rv-form" class="panel" style="padding:12px;gap:8px;display:'+(reel?"none":"grid")+'">'+
       (reel?'<b id="rv-at">À 0:00</b>':'')+
       '<div class="row" style="flex-wrap:wrap;gap:6px">'+RV_TAGS.map(function(x){return '<button class="chipf" data-act="rvtag" data-tag="'+esc(x)+'">'+esc(x)+'</button>';}).join("")+'</div>'+
       '<label for="rv-new" class="sr">Commentaire</label><textarea id="rv-new" style="min-height:70px" placeholder="'+(reel?"Ex. : change de rush, mets un plan où on voit mieux la pizza":"Ex. : le titre est trop long, mets la photo vue de dessus")+'"></textarea>'+
@@ -856,12 +856,12 @@ function reviewSheet(p){
   if(v){v.addEventListener("timeupdate",function(){var x=document.getElementById("rv-t");if(x)x.textContent=fmtT(v.currentTime);});}
 }
 function rvPin(){var v=document.getElementById("rv-video");var tt=v?v.currentTime:0;if(v)v.pause();RV.pinT=tt;
-  var f=document.getElementById("rv-form");if(f)f.hidden=false;var at=document.getElementById("rv-at");if(at)at.textContent="À "+fmtT(tt);
+  var f=document.getElementById("rv-form");if(f)f.style.display="grid";var at=document.getElementById("rv-at");if(at)at.textContent="À "+fmtT(tt);
   var ta=document.getElementById("rv-new");if(ta)ta.focus();}
 function rvAdd(){var ta=document.getElementById("rv-new");var txt=(ta&&ta.value||"").trim();if(!txt){toast("Écris ton commentaire");return;}
   var v=document.getElementById("rv-video");RV.notes.push({t:v?Math.round((RV.pinT!=null?RV.pinT:v.currentTime)*10)/10:null,text:txt});
   RV.notes.sort(function(a,b){return (a.t||0)-(b.t||0);});ta.value="";RV.pinT=null;rvSaveDraft();rvList();
-  if(v){var f=document.getElementById("rv-form");if(f)f.hidden=true;}}
+  if(v){var f=document.getElementById("rv-form");if(f)f.style.display="none";}}
 function rvList(){var el=document.getElementById("rv-list");if(!el)return;
   el.innerHTML=RV.notes.length?'<div class="panel" style="padding:12px"><b>Tes commentaires ('+RV.notes.length+')</b><ul class="rvl">'+RV.notes.map(function(n,i){
     return '<li>'+(n.t!=null?'<button class="chipf" data-act="rvseek" data-t="'+esc(n.t)+'">▶︎ '+fmtT(n.t)+'</button> ':"")+'<span>'+esc(n.text)+'</span> <button class="ghost" data-act="rvdel" data-i="'+i+'" aria-label="Supprimer ce commentaire">✕</button></li>';}).join("")+'</ul></div>':"";}

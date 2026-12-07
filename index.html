@@ -154,6 +154,7 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .trow .tag{font-size:11px;background:var(--bg2);border-radius:999px;padding:2px 8px;color:var(--muted)}
 .due{font-size:12px;color:var(--muted);white-space:nowrap}.due.today{color:var(--accent);font-weight:700}.due.late{color:var(--bad);font-weight:700}
 .dot.fa{background:#2f7fc4}
+.evd{display:grid;min-width:118px;font-size:12px;color:var(--muted)}.evd b{color:var(--accent);font-size:12px}
 .mlist{display:grid;gap:10px}
 .mcard{all:unset;cursor:pointer;display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .mcard:hover{border-color:var(--accent)}.mcard:focus-visible{outline:2px solid var(--accent)}
@@ -383,7 +384,7 @@ var DEFAULTS = {
   rhythmZp:2, rhythmFr:1, slotsZp:"mar 18:30, ven 11:30", slotsFr:"jeu 12:00"
 };
 
-var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, tasks:[], newsletters:[], nlcfg:{}, meetings:[], mfilter:"", settings:Object.assign({},DEFAULTS),
+var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, tasks:[], newsletters:[], nlcfg:{}, meetings:[], mfilter:"", agenda:[], settings:Object.assign({},DEFAULTS),
   month:null, filter:{zp:true,fr:true}, ready:false, db:null, mcp:null};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -448,6 +449,7 @@ function boot(){
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
     db.collection("infos").onSnapshot(function(s){state.infos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("questions").onSnapshot(function(s){state.questions=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("agenda").onSnapshot(function(s){state.agenda=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("meetings").onSnapshot(function(s){state.meetings=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("tasks").onSnapshot(function(s){state.tasks=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("newsletters").onSnapshot(function(s){state.newsletters=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
@@ -480,7 +482,7 @@ function render(){
   if(r==="studio"){studioRender();return;}
   STU.mounted=false; stopPreview();
   var html="";
-  if(r==="calendrier")html=heroHtml()+todayTasksPanel()+questionsPanel()+viewCal();
+  if(r==="calendrier")html=heroHtml()+todayTasksPanel()+agendaPanel()+questionsPanel()+viewCal();
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
@@ -650,6 +652,13 @@ function meetCard(m){var a=actionLines(m),done=(m.tasksCreated||[]).length;
     (a.length?'<small class="note">✓ '+a.length+' action'+(a.length>1?"s":"")+(done?" · "+done+" en tâches":"")+'</small>':"")+'</span></button>';}
 function meetList(client){var l=(state.meetings||[]).filter(function(m){return client?m.client===client:accOk(m.client);}).sort(function(a,b){return String(b.date||"").localeCompare(String(a.date||""));});
   return l.length?'<div class="mlist">'+l.map(meetCard).join("")+'</div>':'<div class="empty"><strong>Aucun compte rendu</strong><span>Crée-en un pendant ou juste après la réunion : notes, décisions, actions. Les actions deviennent des tâches en un clic.</span></div>';}
+function agendaList(client,days,max){var t=ymd(new Date()),lim=addDays(t,days);
+  var l=(state.agenda||[]).filter(function(e){return (e.endDate||e.date)>=t&&e.date<=lim&&(client?e.client===client:accOk(e.client));}).sort(function(a,b){return (a.date+(a.time||"00:00")).localeCompare(b.date+(b.time||"00:00"));}).slice(0,max||12);
+  if(!l.length)return '<p class="note">Rien de prévu dans ton calendrier sur cette période.</p>';
+  return '<ul class="tlist">'+l.map(function(e){var d=e.date===t?"Aujourd'hui":e.date===addDays(t,1)?"Demain":frDate(e.date);
+    return '<li class="trow"><span class="evd">'+esc(d)+(e.time?'<b>'+esc(e.time)+'</b>':'<b>journée</b>')+'</span><span class="ttl" style="cursor:default">'+esc(e.title)+(e.location?' <span class="note">· 📍 '+esc(e.location)+'</span>':"")+'</span>'+clientDot(e.client)+'</li>';}).join("")+'</ul>';}
+function agendaPanel(){if(!(state.agenda||[]).length)return "";
+  return '<section class="panel" style="margin-bottom:16px"><div class="row"><h3>📅 À venir</h3><div class="spacer"></div><span class="note">14 prochains jours · depuis ton calendrier Apple</span></div>'+agendaList("",14,8)+'</section>';}
 function viewMeetings(){var f=state.mfilter||"";
   var chips='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">'+[["","Tous"]].concat(CLIENTS).map(function(o){return '<button class="'+(f===o[0]?"primary":"ghost")+'" data-act="mfilter" data-c="'+o[0]+'">'+(o[0]?clientDot(o[0])+" ":"")+esc(o[1])+'</button>';}).join("")+'</div>';
   return '<div class="row"><h1>Comptes rendus</h1><div class="spacer"></div><button class="primary" data-act="mnew" data-c="'+esc(f)+'">＋ Nouveau CR</button></div><p class="muted">Les notes de tes réunions, par client. Les lignes d\'actions peuvent devenir des tâches dans ta To-do.</p>'+chips+meetList(f);}
@@ -661,6 +670,7 @@ function viewFA(){var t=ymd(new Date());
     '<h2 style="margin:18px 0 10px">À faire</h2>'+taskAddForm("fa","＋ Ajouter une tâche FA… (ex. : envoyer la maquette du flyer)")+
     (open.length?'<ul class="tlist" style="margin-bottom:12px">'+open.map(taskRow).join("")+'</ul>':'<p class="note">Rien en cours.</p>')+
     (done.length?'<details class="tgroup"><summary>✓ Fait ('+done.length+')</summary><ul class="tlist">'+done.map(taskRow).join("")+'</ul></details>':"")+
+    '<h2 style="margin:22px 0 10px">📅 Prochains rendez-vous FA</h2>'+agendaList("fa",120,10)+
     '<h2 style="margin:22px 0 10px">Comptes rendus de réunion</h2>'+meetList("fa");}
 function meetDraftKey(id){return "3c.cr."+(id||"new");}
 function meetSheet(m){

@@ -140,6 +140,11 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .card .strip{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto}
 .card .strip button{all:unset;cursor:zoom-in;flex:0 0 auto}
 .card .strip img{width:56px;height:70px;object-fit:cover;border-radius:8px;display:block}
+.rvl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.rvl li{display:flex;gap:8px;align-items:flex-start}
+.rvl li span{flex:1;white-space:pre-wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fb{white-space:pre-wrap}
 .lightbox{position:fixed;inset:0;z-index:60;background:rgba(20,12,6,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:calc(100vh - 70px);border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .lightbox span{color:#f3e6d8;font-size:13px}
@@ -313,7 +318,6 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
     <a href="#valider"><i>✅</i>À valider</a>
     <div class="nlab">Création</div>
     <a href="#pizzas"><i>🍕</i>Pizzas du moment</a>
-    <a href="#studio"><i>🎬</i>Studio</a>
     <a href="#photos"><i>📸</i>Photothèque</a>
     <div class="nlab">Sources</div>
     <a href="#infos"><i>💌</i>Infos de Nathalie</a>
@@ -533,7 +537,7 @@ function cardActions(p){
   if(s==="propose"||s==="a_retravailler"||s==="refuse")
     return b("valider","Valider","ok")+b("rework","À retravailler")+b("open","Modifier")+(s!=="refuse"?b("refuser","Refuser","ghost"):"");
   if(s==="valide")return b("devalider","Annuler la validation")+b("open","Modifier");
-  if(s==="visuel_pret")return b("vok",p.format==="Reel"?"Valider le montage":"Valider le visuel","ok")+b("vrework","Retoucher")+b("open","Modifier");
+  if(s==="visuel_pret")return b("review",p.format==="Reel"?"▶︎ Revoir et commenter":"🔍 Revoir et commenter","ok")+b("vok",p.format==="Reel"?"Valider le montage":"Valider le visuel")+b("open","Modifier");
   if(s==="visuel_a_retoucher")return '<span class="note">Claude retouche au prochain passage</span>'+b("open","Modifier");
   if(s==="pret")return '<span class="note">🚀 Part tout seul le '+esc(frDate(p.date))+(p.time?" à "+esc(p.time):"")+'</span>'+b("devalider2","Retenir")+b("open","Modifier");
   if(s==="erreur")return '<div class="fb" style="background:var(--bad-soft);width:100%"><b>Publication impossible :</b> '+esc(p.error||"")+'</div>'+b("retry","Réessayer","ok")+b("open","Modifier")+b("publie","Je l\'ai publié à la main");
@@ -823,6 +827,51 @@ function studioClick(a,t){
 }
 
 /* ---------- panneau d'édition ---------- */
+/* ---------- relecture commentée (montage / visuel) ---------- */
+var RV={id:null,notes:[]};
+function fmtT(x){x=Math.max(0,Math.round(+x||0));return Math.floor(x/60)+":"+(x%60<10?"0":"")+(x%60);}
+function rvDraftKey(id){return "3c.rv."+id;}
+function rvSaveDraft(){try{localStorage.setItem(rvDraftKey(RV.id),JSON.stringify(RV.notes));}catch(e){}}
+var RV_TAGS=["Changer de rush","Trop rapide","Trop lent","Couper ce passage","Texte à changer","Police / style","Pas la bonne cible","Autre photo"];
+function reviewSheet(p){
+  RV.id=p.id; RV.notes=[]; try{RV.notes=JSON.parse(localStorage.getItem(rvDraftKey(p.id))||"[]")||[];}catch(e){RV.notes=[];}
+  var reel=safeUrl(p.reelUrl); var pv=previewOf(p); var el=document.getElementById("sheet");
+  var media=reel?'<video id="rv-video" controls playsinline preload="metadata" src="'+esc(reel)+'" style="width:100%;max-height:62vh;border-radius:14px;background:#000"></video>':
+    (pv.urls.length?pv.urls.map(function(u){return '<img alt="Visuel" src="'+esc(u)+'" style="width:100%;border-radius:14px">';}).join(""):'<div class="empty"><strong>Pas encore de visuel</strong></div>');
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Relecture">'+
+    '<div class="row"><h2>'+(reel?"Relecture du montage":"Relecture du visuel")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
+    '<p class="note">'+esc(p.theme||"")+' · '+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</p>'+media+
+    (reel?'<button class="primary" data-act="rvpin">📍 Commenter à <span id="rv-t">0:00</span></button><p class="note">Mets en pause où ça ne va pas, puis écris ce que tu veux changer, comme à un monteur. Pas besoin de toucher au montage : Claude refait la vidéo.</p>':
+      '<p class="note">Écris ce que tu veux changer, comme à un graphiste : Claude refait le visuel.</p>')+
+    '<div id="rv-form" '+(reel?"hidden":"")+' class="panel" style="padding:12px;display:grid;gap:8px">'+
+      (reel?'<b id="rv-at">À 0:00</b>':'')+
+      '<div class="row" style="flex-wrap:wrap;gap:6px">'+RV_TAGS.map(function(x){return '<button class="chipf" data-act="rvtag" data-tag="'+esc(x)+'">'+esc(x)+'</button>';}).join("")+'</div>'+
+      '<label for="rv-new" class="sr">Commentaire</label><textarea id="rv-new" style="min-height:70px" placeholder="'+(reel?"Ex. : change de rush, mets un plan où on voit mieux la pizza":"Ex. : le titre est trop long, mets la photo vue de dessus")+'"></textarea>'+
+      '<button data-act="rvadd">Ajouter ce commentaire</button></div>'+
+    '<div id="rv-list"></div>'+
+    '<label for="rv-gen">Remarque générale (facultatif)<textarea id="rv-gen" style="min-height:60px" placeholder="Ex. : police trop fine, rythme trop rapide partout, vise plutôt les familles…"></textarea></label>'+
+    '<div class="row" style="flex-wrap:wrap;gap:8px"><button class="primary" data-act="rvsend" data-id="'+esc(p.id)+'">✉️ Envoyer les retouches à Claude</button><button data-act="rvok" data-id="'+esc(p.id)+'">✓ C\'est parfait, valider</button></div></div></div>';
+  el.hidden=false; rvList();
+  var v=document.getElementById("rv-video");
+  if(v){v.addEventListener("timeupdate",function(){var x=document.getElementById("rv-t");if(x)x.textContent=fmtT(v.currentTime);});}
+}
+function rvPin(){var v=document.getElementById("rv-video");var tt=v?v.currentTime:0;if(v)v.pause();RV.pinT=tt;
+  var f=document.getElementById("rv-form");if(f)f.hidden=false;var at=document.getElementById("rv-at");if(at)at.textContent="À "+fmtT(tt);
+  var ta=document.getElementById("rv-new");if(ta)ta.focus();}
+function rvAdd(){var ta=document.getElementById("rv-new");var txt=(ta&&ta.value||"").trim();if(!txt){toast("Écris ton commentaire");return;}
+  var v=document.getElementById("rv-video");RV.notes.push({t:v?Math.round((RV.pinT!=null?RV.pinT:v.currentTime)*10)/10:null,text:txt});
+  RV.notes.sort(function(a,b){return (a.t||0)-(b.t||0);});ta.value="";RV.pinT=null;rvSaveDraft();rvList();
+  if(v){var f=document.getElementById("rv-form");if(f)f.hidden=true;}}
+function rvList(){var el=document.getElementById("rv-list");if(!el)return;
+  el.innerHTML=RV.notes.length?'<div class="panel" style="padding:12px"><b>Tes commentaires ('+RV.notes.length+')</b><ul class="rvl">'+RV.notes.map(function(n,i){
+    return '<li>'+(n.t!=null?'<button class="chipf" data-act="rvseek" data-t="'+esc(n.t)+'">▶︎ '+fmtT(n.t)+'</button> ':"")+'<span>'+esc(n.text)+'</span> <button class="ghost" data-act="rvdel" data-i="'+i+'" aria-label="Supprimer ce commentaire">✕</button></li>';}).join("")+'</ul></div>':"";}
+function rvSend(p){var gen=val("rv-gen").trim();var ta=document.getElementById("rv-new");if(ta&&ta.value.trim())rvAdd();
+  if(!RV.notes.length&&!gen){toast("Ajoute au moins un commentaire");return;}
+  var lines=RV.notes.map(function(n){return (n.t!=null?"À "+fmtT(n.t)+" — ":"")+n.text;});if(gen)lines.push("Général — "+gen);
+  var fb=lines.join("\n");var ns=p.status==="propose"?"a_retravailler":"visuel_a_retoucher";
+  save("posts",p.id,{status:ns,feedback:fb,reviewNotes:RV.notes.concat(gen?[{t:null,text:gen,general:true}]:[]),reviewAt:new Date().toISOString(),history:hist(p,ns,fb)}).then(function(){
+    try{localStorage.removeItem(rvDraftKey(p.id));}catch(e){}closeSheet();toast("Retouches envoyées à Claude ("+lines.length+")");}).catch(err);}
+
 function openSheet(p){
   var isNew=!p; p=p||{account:"zp",date:state.month+"-01",time:"18:30",format:"Post",status:"propose",theme:"",caption:""};
   var el=document.getElementById("sheet");
@@ -973,6 +1022,16 @@ document.addEventListener("click",function(ev){
   if(a==="valider"&&p){save("posts",p.id,{status:"valide",feedback:"",history:hist(p,"valide")}).then(function(){setMonthStatus(p.month||p.date.slice(0,7));toast("Validé");}).catch(err);return;}
   if(a==="devalider"&&p){save("posts",p.id,{status:"propose",history:hist(p,"remis à valider")}).catch(err);return;}
   if(a==="refuser"&&p){save("posts",p.id,{status:"refuse",history:hist(p,"refuse")}).then(function(){setMonthStatus(p.month||p.date.slice(0,7));toast("Refusé");}).catch(err);return;}
+  if(a==="review"&&p){reviewSheet(p);return;}
+  if(a==="rvpin"){rvPin();return;}
+  if(a==="rvseek"){var vv=document.getElementById("rv-video");if(vv){vv.currentTime=+t.getAttribute("data-t")||0;vv.pause();}return;}
+  if(a==="rvtag"){var ta=document.getElementById("rv-new");if(ta){ta.value=(ta.value?ta.value.replace(/\s+$/,"")+" ":"")+t.getAttribute("data-tag")+" : ";ta.focus();}return;}
+  if(a==="rvadd"){rvAdd();return;}
+  if(a==="rvdel"){RV.notes.splice(+t.getAttribute("data-i"),1);rvSaveDraft();rvList();return;}
+  if(a==="rvsend"&&p){rvSend(p);return;}
+  if(a==="rvok"&&p){var early=["propose","a_retravailler","refuse"].indexOf(p.status)>=0;
+    save("posts",p.id,{status:early?"valide":"pret",feedback:"",history:hist(p,early?"valide":"visuel validé")}).then(function(){closeSheet();if(early)setMonthStatus(p.month||p.date.slice(0,7));toast(early?"Validé":"Prêt à publier");}).catch(err);return;}
+  if(a==="rework"&&p&&(safeUrl(p.reelUrl)||previewOf(p).kind==="visuel")){reviewSheet(p);return;}
   if((a==="rework"||a==="vrework")&&p){openSheet(p);setTimeout(function(){var f=document.getElementById("e-fb");if(f)f.focus();},50);return;}
   if(a==="vok"&&p){save("posts",p.id,{status:"pret",feedback:"",history:hist(p,"visuel validé")}).then(function(){toast("Prêt à publier");}).catch(err);return;}
   if(a==="retry"&&p){save("posts",p.id,{status:"pret",error:"",history:hist(p,"réessayer")}).then(function(){toast("Relancé : publication au prochain passage (15 min)");}).catch(err);return;}

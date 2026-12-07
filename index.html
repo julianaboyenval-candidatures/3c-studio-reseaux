@@ -542,9 +542,9 @@ function stepsBar(k){
 }
 function visuelsCount(k){var l=monthPosts(k).filter(function(p){return p.status!=="refuse";});var v=l.filter(function(p){return p.status==="pret"||p.status==="publie";}).length;var w=l.filter(function(p){return p.status==="visuel_pret";}).length;return l.length?v+" / "+l.length+" prêts"+(w?" · "+w+" à vérifier":""):"—";}
 
-function monthNav(k){
+function monthNav(k,first){
   return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button><div class="spacer"></div>'+
-    '<div class="seg3" role="group" aria-label="Affichage">'+[["mois","▦ Mois"],["pipeline","☰ Pipeline"],["liste","≡ Liste"]].map(function(v){return '<button data-act="view" data-v="'+v[0]+'" aria-pressed="'+((state.view||"mois")===v[0])+'">'+v[1]+'</button>';}).join("")+'</div></div>';
+    '<div class="seg3" role="group" aria-label="Affichage">'+[["mois",first||"▦ Mois"],["pipeline","☰ Pipeline"],["liste","≡ Liste"]].map(function(v){return '<button data-act="view" data-v="'+v[0]+'" aria-pressed="'+((state.view||"mois")===v[0])+'">'+v[1]+'</button>';}).join("")+'</div></div>';
 }
 
 function chip(p){
@@ -644,13 +644,14 @@ function viewValider(){
   list.forEach(function(p){var s=(p.status==="visuel_pret"||p.status==="publie")?"valide":p.status;counts[s]=(counts[s]||0)+1;});
   var decided=list.length&&counts.propose===0&&counts.a_retravailler===0;
   var sent=LOCKED_MONTH.indexOf(m.status)>=0;
-  var top=monthNav(k)+stepsBar(k)+
+  var top=monthNav(k,"▦ Cartes")+stepsBar(k)+
     '<div class="panel row"><span class="pill s-propose">'+counts.propose+' à valider</span><span class="pill s-valide">'+counts.valide+' validées</span><span class="pill s-a_retravailler">'+counts.a_retravailler+' à retravailler</span><span class="pill s-refuse">'+counts.refuse+' refusées</span><div class="spacer"></div>'+
     (counts.propose?'<button data-act="allok">Tout valider</button>':"")+
     '<button class="primary" data-act="send" '+(decided&&!sent?"":"disabled")+'>'+(sent?"Calendrier envoyé ✓":"Envoyer à Nathalie et à la com")+'</button></div>'+
     (decided||!list.length?"":'<p class="note">L\'envoi se débloque quand chaque publication est validée ou refusée. Les demandes « à retravailler » sont reprises par Claude au passage quotidien.</p>');
   if(!list.length)return top+emptyMonth(k);
-  return top+'<div class="cards">'+list.map(card).join("")+'</div>';
+  var vw=state.view||"mois";
+  return top+(vw==="pipeline"?pipeHtml(list):vw==="liste"?listHtml(list):'<div class="cards">'+list.map(card).join("")+'</div>');
 }
 
 function viewInfos(){

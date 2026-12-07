@@ -140,6 +140,26 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .card .strip{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto}
 .card .strip button{all:unset;cursor:zoom-in;flex:0 0 auto}
 .card .strip img{width:56px;height:70px;object-fit:cover;border-radius:8px;display:block}
+.tadd{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px}
+.tadd #t-new{flex:1;min-width:220px}
+.tgroup{margin-bottom:18px}.tgroup h3{margin:0 0 8px}.tgroup summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.tlist{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.trow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
+.trow .tck{all:unset;cursor:pointer;width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong,#c9b8a6);display:grid;place-items:center;font-size:12px;flex:0 0 auto;color:#fff}
+.trow .tck:hover{border-color:var(--ok)}
+.trow.done .tck{background:var(--ok);border-color:var(--ok)}
+.trow.done .ttl{text-decoration:line-through;color:var(--muted)}
+.trow .ttl{all:unset;cursor:pointer;flex:1;min-width:0}
+.trow .tag{font-size:11px;background:var(--bg2);border-radius:999px;padding:2px 8px;color:var(--muted)}
+.due{font-size:12px;color:var(--muted);white-space:nowrap}.due.today{color:var(--accent);font-weight:700}.due.late{color:var(--bad);font-weight:700}
+.dot.c3{background:linear-gradient(135deg,#e8833a,#c4532f)}
+.pcard.nl{grid-template-columns:minmax(0,1fr);padding:10px 12px}.pcard.nl small{display:block;margin-top:4px;line-height:1.4}
+.nlsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.nlsteps li{font-size:12px;padding:8px;border-radius:10px;background:var(--bg2);color:var(--muted);display:grid;gap:2px}
+.nlsteps li.ok{background:var(--ok-soft);color:var(--ok)}.nlsteps li.cur{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.nlsteps small{font-weight:400}
+@media (max-width:700px){.nlsteps{grid-template-columns:1fr 1fr}}
 .rvl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .rvl li{display:flex;gap:8px;align-items:flex-start}
 .rvl li span{flex:1;white-space:pre-wrap}
@@ -316,8 +336,10 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
     <div class="nlab">Pilotage</div>
     <a href="#calendrier"><i>🏠</i>Tableau de bord</a>
     <a href="#valider"><i>✅</i>À valider</a>
+    <a href="#taches"><i>📝</i>To-do</a>
     <div class="nlab">Création</div>
     <a href="#pizzas"><i>🍕</i>Pizzas du moment</a>
+    <a href="#newsletters"><i>📰</i>Newsletters</a>
     <a href="#photos"><i>📸</i>Photothèque</a>
     <div class="nlab">Sources</div>
     <a href="#infos"><i>💌</i>Infos de Nathalie</a>
@@ -350,7 +372,7 @@ var DEFAULTS = {
   rhythmZp:2, rhythmFr:1, slotsZp:"mar 18:30, ven 11:30", slotsFr:"jeu 12:00"
 };
 
-var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, settings:Object.assign({},DEFAULTS),
+var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, tasks:[], newsletters:[], nlcfg:{}, settings:Object.assign({},DEFAULTS),
   month:null, filter:{zp:true,fr:true}, ready:false, db:null, mcp:null};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -415,6 +437,9 @@ function boot(){
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
     db.collection("infos").onSnapshot(function(s){state.infos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("questions").onSnapshot(function(s){state.questions=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("tasks").onSnapshot(function(s){state.tasks=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("newsletters").onSnapshot(function(s){state.newsletters=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("meta").doc("newsletter").onSnapshot(function(s){state.nlcfg=(s.exists&&s.data())||{};render();},onErr);
     db.collection("pizzas").onSnapshot(function(s){state.pizzas=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("meta").doc("shooting").onSnapshot(function(s){state.shooting=(s.exists&&s.data())||{};render();},onErr);
     db.collection("photos").onSnapshot(function(s){state.photos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
@@ -425,7 +450,7 @@ function boot(){
 function onErr(e){document.getElementById("conn").textContent="Erreur de lecture : "+(e&&e.message||"");state.ready=true;render();}
 
 /* ---------- rendu ---------- */
-function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","pizzas","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
+function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","taches","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
 function monthPosts(k){return state.posts.filter(function(p){return (p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});}
 function visible(list){return list.filter(function(p){return state.filter[p.account]!==false;});}
 
@@ -437,15 +462,18 @@ function render(){
   var todo=state.posts.filter(function(p){return p.status==="propose";}).length+openQuestions().length;
   var sw=document.getElementById("switch"); if(sw)sw.innerHTML=switchHtml();
   var va=document.querySelector('#nav a[href="#valider"]'); va.innerHTML="<i>✅</i>À valider"+(todo?'<span class="count">'+todo+"</span>":"");
+  var tdn=dueTasksCount(); var ta=document.querySelector('#nav a[href="#taches"]'); if(ta)ta.innerHTML="<i>📝</i>To-do"+(tdn?'<span class="count">'+tdn+"</span>":"");
   var app=document.getElementById("app");
   if(!state.ready){return;}
   if(r==="studio"){studioRender();return;}
   STU.mounted=false; stopPreview();
   var html="";
-  if(r==="calendrier")html=heroHtml()+questionsPanel()+viewCal();
+  if(r==="calendrier")html=heroHtml()+todayTasksPanel()+questionsPanel()+viewCal();
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
+  else if(r==="taches")html=viewTodo();
+  else if(r==="newsletters")html=viewNewsletters();
   else if(r==="photos")html=viewPhotos();
   else html=viewReglages();
   app.innerHTML=html;
@@ -592,6 +620,101 @@ function viewInfos(){
       (i.text&&!items.length?'<p style="white-space:pre-wrap">'+esc(i.text)+'</p>':"")+'</section>';
   }).join("")+'</div>';
 }
+
+/* ---------- To-do (façon Asana) ---------- */
+var NL_STEPS=[["idees","💡 Trouver les idées",10],["redaction","✍️ Faire la newsletter",7],["validation","📤 Envoyer en validation",5],["programmation","⏰ Programmer",2],["programmee","✅ Programmée",0]];
+function nlStep(s){for(var i=0;i<NL_STEPS.length;i++)if(NL_STEPS[i][0]===s)return i;return 0;}
+function accOk(a){return !a||a==="3c"||state.filter[a]!==false;}
+function nlTasks(){
+  return (state.newsletters||[]).filter(function(n){return n.status!=="programmee"&&accOk(n.account);}).map(function(n){
+    var i=nlStep(n.status); var st=NL_STEPS[i];
+    var label=st[0]==="validation"&&n.validationSentAt?"⏳ Attendre le retour de validation":st[1];
+    return {virtual:true,nl:n.id,title:label+" — "+(n.subject?"« "+n.subject+" »":"newsletter du "+dShort(n.sendDate)),due:n.sendDate?addDays(n.sendDate,-st[2]):"",account:n.account||"3c",project:"Newsletter"};
+  });
+}
+function taskBucket(d,today){if(!d)return 4;if(d<today)return 0;if(d===today)return 1;if(d<=addDays(today,7))return 2;return 3;}
+function dueTasksCount(){var t=ymd(new Date());return (state.tasks||[]).filter(function(x){return !x.done&&x.due&&x.due<=t;}).length+nlTasks().filter(function(x){return x.due&&x.due<=t;}).length;}
+function taskRow(x){
+  var t=ymd(new Date()); var late=x.due&&x.due<t;
+  var acc=x.account&&ACC[x.account]?'<span class="dot '+esc(x.account)+'" title="'+esc(ACC[x.account].name)+'"></span>':'<span class="dot c3" title="3C Agency"></span>';
+  var due=x.due?'<span class="due'+(late?" late":x.due===t?" today":"")+'">'+esc(x.due===t?"Aujourd'hui":x.due===addDays(t,1)?"Demain":frDate(x.due))+'</span>':"";
+  if(x.virtual)return '<li class="trow"><button class="tck" data-act="nlopen" data-nl="'+esc(x.nl)+'" aria-label="Ouvrir la newsletter">📰</button><button class="ttl" data-act="nlopen" data-nl="'+esc(x.nl)+'">'+esc(x.title)+'</button>'+acc+due+'</li>';
+  return '<li class="trow'+(x.done?" done":"")+'"><button class="tck" data-act="tdone" data-tk="'+esc(x.id)+'" aria-label="'+(x.done?"Rouvrir":"Marquer comme fait")+'" aria-pressed="'+(!!x.done)+'">'+(x.done?"✓":"")+'</button>'+
+    '<button class="ttl" data-act="tedit" data-tk="'+esc(x.id)+'">'+esc(x.title)+(x.notes?' <span class="note">📝</span>':"")+(x.by==="claude"?' <span class="note">· ajoutée par Claude</span>':"")+'</button>'+(x.project?'<span class="tag">'+esc(x.project)+'</span>':"")+acc+due+'</li>';
+}
+function viewTodo(){
+  var t=ymd(new Date());
+  var l=(state.tasks||[]).filter(function(x){return !x.done&&accOk(x.account);}).concat(nlTasks());
+  var groups=[["🔥 En retard",[]],["📌 Aujourd'hui",[]],["🗓 Cette semaine",[]],["Plus tard",[]],["Sans date",[]]];
+  l.forEach(function(x){groups[taskBucket(x.due,t)][1].push(x);});
+  groups.forEach(function(g){g[1].sort(function(a,b){return String(a.due||"").localeCompare(String(b.due||""));});});
+  var done=(state.tasks||[]).filter(function(x){return x.done&&accOk(x.account);}).sort(function(a,b){return String(b.doneAt||"").localeCompare(String(a.doneAt||""));}).slice(0,15);
+  var add='<form class="panel tadd" data-form="tadd" style="margin-bottom:18px"><label for="t-new" class="sr">Nouvelle tâche</label><input id="t-new" placeholder="＋ Ajouter une tâche… (ex. : relancer Nathalie pour le prix)" autocomplete="off">'+
+    '<label for="t-due" class="sr">Échéance</label><input type="date" id="t-due"><label for="t-acc" class="sr">Compte</label><select id="t-acc"><option value="3c">3C Agency</option><option value="zp">Ze Pizza</option><option value="fr">F&amp;R</option></select><button class="primary" data-act="tadd">Ajouter</button></form>';
+  var body=groups.filter(function(g){return g[1].length;}).map(function(g){return '<section class="tgroup"><h3>'+g[0]+' <span class="note">'+g[1].length+'</span></h3><ul class="tlist">'+g[1].map(taskRow).join("")+'</ul></section>';}).join("");
+  if(!body)body='<div class="empty"><strong>Rien à faire pour l\'instant 🎉</strong><span>Ajoute une tâche ci-dessus. Les étapes des newsletters apparaissent ici toutes seules.</span></div>';
+  var dn=done.length?'<details class="tgroup"><summary>✓ Terminées récemment ('+done.length+')</summary><ul class="tlist">'+done.map(taskRow).join("")+'</ul></details>':"";
+  return '<div class="row"><h1>To-do</h1></div><p class="muted">Tes tâches 3C, Ze Pizza et F&amp;R, triées par échéance. Clique sur le rond pour cocher, sur le texte pour modifier. Les étapes des newsletters s\'ajoutent automatiquement.</p>'+add+body+dn;
+}
+function taskSheet(x){
+  x=x||{}; var el=document.getElementById("sheet");
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Tâche"><div class="row"><h2>Tâche</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
+    '<label for="tk-title">Titre<input id="tk-title" value="'+esc(x.title||"")+'"></label>'+
+    '<div class="row" style="gap:12px"><label for="tk-due" style="flex:1">Échéance<input type="date" id="tk-due" value="'+esc(x.due||"")+'"></label>'+
+    '<label for="tk-acc" style="flex:1">Compte<select id="tk-acc">'+[["3c","3C Agency"],["zp","Ze Pizza"],["fr","F&amp;R"]].map(function(o){return '<option value="'+o[0]+'"'+((x.account||"3c")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+    '<label for="tk-proj">Projet / étiquette (facultatif)<input id="tk-proj" value="'+esc(x.project||"")+'" placeholder="Ex. : Shooting, Pizza du moment, Compta…"></label>'+
+    '<label for="tk-notes">Notes<textarea id="tk-notes" style="min-height:120px">'+esc(x.notes||"")+'</textarea></label>'+
+    '<div class="row" style="gap:8px"><button class="primary" data-act="tsave" data-tk="'+esc(x.id||"")+'">Enregistrer</button>'+(x.id?'<button data-act="tdel" data-tk="'+esc(x.id)+'">Supprimer</button>':"")+'</div></div></div>';
+  el.hidden=false;
+}
+function taskById(id){return (state.tasks||[]).filter(function(x){return x.id===id;})[0];}
+function addTask(){var ti=val("t-new").trim();if(!ti){toast("Écris la tâche");return;}
+  var id="t-"+Date.now().toString(36);
+  setDoc("tasks",id,{title:ti,due:val("t-due"),account:val("t-acc")||"3c",done:false,by:"moi",createdAt:new Date().toISOString()}).then(function(){toast("Tâche ajoutée");var i=document.getElementById("t-new");if(i){i.value="";i.focus();}}).catch(err);}
+
+/* ---------- Newsletters (toutes les 2 semaines) ---------- */
+function nlById(id){return (state.newsletters||[]).filter(function(x){return x.id===id;})[0];}
+function nlCfg(){return Object.assign({every:14,account:"zp",tool:"",start:""},state.nlcfg||{});}
+function viewNewsletters(){
+  var c=nlCfg(); var t=ymd(new Date());
+  var l=(state.newsletters||[]).filter(function(n){return accOk(n.account);}).sort(function(a,b){return String(a.sendDate).localeCompare(String(b.sendDate));});
+  var cfg='<section class="panel" style="margin-bottom:18px"><div class="row"><h2>📰 Rythme</h2><div class="spacer"></div><span class="note">Une newsletter toutes les '+(c.every/7)+' semaines</span></div>'+
+    '<div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">'+
+    '<label for="nl-start">Prochain envoi<input type="date" id="nl-start" value="'+esc(c.start||"")+'"></label>'+
+    '<label for="nl-acc">Compte<select id="nl-acc">'+[["zp","Ze Pizza"],["fr","F&amp;R"],["3c","Les deux"]].map(function(o){return '<option value="'+o[0]+'"'+(c.account===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+    '<label for="nl-every">Rythme<select id="nl-every">'+[[7,"Chaque semaine"],[14,"Toutes les 2 semaines"],[28,"Toutes les 4 semaines"]].map(function(o){return '<option value="'+o[0]+'"'+(+c.every===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+    '<label for="nl-tool" style="flex:1;min-width:160px">Outil d\'envoi<input id="nl-tool" value="'+esc(c.tool||"")+'" placeholder="Ex. : Brevo, Mailchimp…"></label>'+
+    '<button class="primary" data-act="nlcfg">Enregistrer et préparer les 3 prochaines</button></div>'+
+    '<p class="note">Étapes et échéances : idées J-10 · rédaction J-7 · validation J-5 · programmation J-2. Elles apparaissent aussi dans ta To-do.</p></section>';
+  var cols=NL_STEPS.map(function(s){var items=l.filter(function(n){return (n.status||"idees")===s[0]&&!(s[0]==="programmee"&&n.sendDate<addDays(t,-21));});
+    return '<section class="pcol"><h3>'+s[1]+' <span class="note">'+items.length+'</span></h3>'+items.map(function(n){var due=s[2]?addDays(n.sendDate,-s[2]):"";var late=due&&due<t&&s[0]!=="programmee";
+      return '<button class="pcard nl" data-act="nlopen" data-nl="'+esc(n.id)+'"><span><b>'+esc(n.subject||"Newsletter du "+dShort(n.sendDate))+'</b><small>'+(n.account&&ACC[n.account]?'<span class="dot '+esc(n.account)+'"></span> ':'<span class="dot c3"></span> ')+'Envoi '+esc(frDate(n.sendDate))+(s[0]==="programmee"?(n.sendDate<=t?" · envoyée":""):(due?' · <span class="due'+(late?" late":"")+'">à faire avant le '+esc(dShort(due))+'</span>':""))+(n.validationSentAt&&s[0]==="validation"?" · ⏳ en attente du retour":"")+'</small></span></button>';}).join("")+'</section>';}).join("");
+  var empty=!l.length?'<div class="empty"><strong>Aucune newsletter prévue</strong><span>Indique la date du prochain envoi ci-dessus et clique sur « Préparer » : les 3 prochaines sont créées, toutes les 2 semaines.</span></div>':"";
+  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">＋ Newsletter ponctuelle</button></div>'+cfg+(empty||'<div class="pipe nlpipe">'+cols+'</div>');
+}
+function nlSheet(n){
+  var el=document.getElementById("sheet"); var i=nlStep(n.status); var c=nlCfg();
+  var to=[state.settings.to].filter(Boolean); var sub="Newsletter du "+dShort(n.sendDate)+" — à valider";
+  var body="Bonjour Nathalie,\n\nVoici la newsletter prévue pour le "+frDate(n.sendDate)+(n.subject?" : « "+n.subject+" »":"")+".\n\n"+(n.content||"")+"\n\nPouvez-vous me dire si elle vous convient ou ce qu'il faut modifier ?\n\nMerci,\n"+(state.settings.signature||"Juliana");
+  var steps='<ol class="nlsteps">'+NL_STEPS.slice(0,4).map(function(s,k){return '<li class="'+(k<i?"ok":k===i?"cur":"")+'">'+s[1]+(s[2]?'<small>avant le '+esc(dShort(addDays(n.sendDate,-s[2])))+'</small>':"")+'</li>';}).join("")+'</ol>';
+  var act="";
+  if(n.status==="idees"||!n.status)act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="redaction">Idées trouvées → je rédige</button>';
+  else if(n.status==="redaction")act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="validation">Newsletter faite → à faire valider</button>';
+  else if(n.status==="validation")act=(n.validationSentAt?'<p class="note">Validation envoyée le '+esc(frDate(String(n.validationSentAt).slice(0,10)))+'. En attente du retour.</p>':'<a class="btn primary" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(mailtoHref(to,[],sub,body))+'">✉️ Ouvrir le mail de validation</a><button data-act="nlsent" data-nl="'+esc(n.id)+'">J\'ai envoyé la validation</button>')+
+    '<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="programmation">Validée ✓ → à programmer</button>';
+  else if(n.status==="programmation")act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="programmee">Programmée'+(c.tool?" sur "+esc(c.tool):"")+' ✓</button>';
+  else act='<p class="note">✅ Programmée'+(n.sendDate<=ymd(new Date())?" et envoyée":"")+'.</p>';
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Newsletter"><div class="row"><h2>Newsletter du '+esc(frDate(n.sendDate))+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+steps+
+    '<div class="row" style="gap:12px"><label for="n-date" style="flex:1">Date d\'envoi<input type="date" id="n-date" value="'+esc(n.sendDate||"")+'"></label><label for="n-acc" style="flex:1">Compte<select id="n-acc">'+[["zp","Ze Pizza"],["fr","F&amp;R"],["3c","Les deux"]].map(function(o){return '<option value="'+o[0]+'"'+((n.account||"zp")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+    '<label for="n-sub">Objet / titre<input id="n-sub" value="'+esc(n.subject||"")+'" placeholder="Ex. : La Moutarde arrive 🍕"></label>'+
+    '<label for="n-ideas">💡 Idées'+(n.ideasBy==="claude"?' <span class="note">(proposées par Claude, garde ce qui te plaît)</span>':"")+'<textarea id="n-ideas" style="min-height:90px" placeholder="Nouvelle pizza du moment, événement F&amp;R, jeu concours…">'+esc(n.ideas||"")+'</textarea></label>'+
+    '<label for="n-content">✍️ Contenu'+(n.contentBy==="claude"?' <span class="note">(brouillon de Claude)</span>':"")+'<textarea id="n-content" style="min-height:160px">'+esc(n.content||"")+'</textarea></label>'+
+    '<label for="n-notes">Notes<textarea id="n-notes" style="min-height:60px">'+esc(n.notes||"")+'</textarea></label>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="nlsave" data-nl="'+esc(n.id)+'">Enregistrer</button>'+act+'</div>'+
+    '<div class="row" style="gap:8px;margin-top:8px">'+(i>0?'<button class="ghost" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="'+NL_STEPS[i-1][0]+'">← Étape précédente</button>':"")+'<button class="ghost" data-act="nldel" data-nl="'+esc(n.id)+'">Supprimer</button></div></div></div>';
+  el.hidden=false;
+}
+function nlFields(){return {sendDate:val("n-date"),account:val("n-acc"),subject:val("n-sub").trim(),ideas:val("n-ideas"),content:val("n-content"),notes:val("n-notes"),updatedAt:new Date().toISOString()};}
 
 /* ---------- pizzas du moment (Ze Pizza) ---------- */
 var MOIS_MIN=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
@@ -969,6 +1092,10 @@ function heroHtml(){
     '<a class="kpi k3" href="#valider"><span class="l">Prêts à publier</span><b>'+r+'</b><small>'+(next?"prochain : "+esc(frDate(next.date)):"rien de prévu")+'</small></a>'+
     '<a class="kpi k4" href="#calendrier"><span class="l">Publiés ce mois-ci</span><b>'+pub+'</b><small>'+esc(MONTHS[new Date().getMonth()])+'</small></a></section>';
 }
+function todayTasksPanel(){var t=ymd(new Date());
+  var l=(state.tasks||[]).filter(function(x){return !x.done&&x.due&&x.due<=t&&accOk(x.account);}).concat(nlTasks().filter(function(x){return x.due&&x.due<=t;}));
+  if(!l.length)return "";
+  return '<section class="panel" style="margin-bottom:16px"><div class="row"><h3>📝 À faire aujourd\'hui</h3><div class="spacer"></div><a href="#taches" class="note">Toute la To-do →</a></div><ul class="tlist">'+l.slice(0,6).map(taskRow).join("")+'</ul></section>';}
 function switchHtml(){
   var cur=state.filter.zp===false?"fr":state.filter.fr===false?"zp":"all";
   var it=function(k,av,name,sub){return '<button data-act="acct" data-acc="'+k+'" aria-pressed="'+(cur===k)+'"><span class="av '+k+'">'+av+'</span><span>'+name+'<small>'+sub+'</small></span></button>';};
@@ -1065,6 +1192,27 @@ document.addEventListener("click",function(ev){
     setDoc("meta","settings",s).then(function(){toast("Réglages enregistrés");}).catch(err);return;}
   if(a==="clearex"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer : supprimer les exemples";return;}
     var ex=state.posts.filter(function(x){return x.example;});Promise.all(ex.map(function(x){return state.db.collection("posts").doc(x.id).delete();})).then(function(){toast("Exemples supprimés");}).catch(err);return;}
+  if(a==="tadd"){ev.preventDefault();addTask();return;}
+  if(a==="tdone"){var tk=taskById(t.getAttribute("data-tk"));if(tk){var wd=!tk.done;save("tasks",tk.id,{done:wd,doneAt:wd?new Date().toISOString():""}).then(function(){toast(wd?"Fait ✓":"Rouverte");}).catch(err);}return;}
+  if(a==="tedit"){var tk2=taskById(t.getAttribute("data-tk"));if(tk2)taskSheet(tk2);return;}
+  if(a==="tsave"){var tid=t.getAttribute("data-tk");var td={title:val("tk-title").trim(),due:val("tk-due"),account:val("tk-acc"),project:val("tk-proj").trim(),notes:val("tk-notes")};if(!td.title){toast("Titre obligatoire");return;}
+    save("tasks",tid,td).then(function(){closeSheet();toast("Tâche enregistrée");}).catch(err);return;}
+  if(a==="tdel"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
+    state.db.collection("tasks").doc(t.getAttribute("data-tk")).delete().then(function(){closeSheet();toast("Tâche supprimée");}).catch(err);return;}
+  if(a==="nlopen"){var nn=nlById(t.getAttribute("data-nl"));if(nn){if(route()!=="newsletters")location.hash="#newsletters";nlSheet(nn);}return;}
+  if(a==="nlsave"){save("newsletters",t.getAttribute("data-nl"),nlFields()).then(function(){toast("Newsletter enregistrée");}).catch(err);return;}
+  if(a==="nlnext"){var nid=t.getAttribute("data-nl"),to=t.getAttribute("data-to");var nd=Object.assign(nlFields(),{status:to});
+    save("newsletters",nid,nd).then(function(){var n2=nlById(nid);closeSheet();toast("Étape : "+NL_STEPS[nlStep(to)][1]);}).catch(err);return;}
+  if(a==="nlsent"){save("newsletters",t.getAttribute("data-nl"),Object.assign(nlFields(),{validationSentAt:new Date().toISOString()})).then(function(){closeSheet();toast("Validation notée comme envoyée");}).catch(err);return;}
+  if(a==="nldel"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
+    state.db.collection("newsletters").doc(t.getAttribute("data-nl")).delete().then(function(){closeSheet();toast("Newsletter supprimée");}).catch(err);return;}
+  if(a==="nlnew"){var d0=addDays(ymd(new Date()),14);var nid2="nl-"+d0+"-"+Date.now().toString(36).slice(-4);
+    setDoc("newsletters",nid2,{sendDate:d0,account:nlCfg().account,status:"idees",createdAt:new Date().toISOString()}).then(function(){setTimeout(function(){var n3=nlById(nid2);if(n3)nlSheet(n3);},300);}).catch(err);return;}
+  if(a==="nlcfg"){var st=val("nl-start");if(!st){toast("Indique la date du prochain envoi");return;}
+    var cf={start:st,account:val("nl-acc"),every:+val("nl-every")||14,tool:val("nl-tool").trim(),updatedAt:new Date().toISOString()};
+    var have={};(state.newsletters||[]).forEach(function(n){have[n.sendDate]=1;});var jobs=[setDoc("meta","newsletter",cf)];
+    for(var k=0;k<3;k++){var dd=addDays(st,k*cf.every);if(!have[dd])jobs.push(setDoc("newsletters","nl-"+dd,{sendDate:dd,account:cf.account,status:"idees",createdAt:new Date().toISOString()}));}
+    Promise.all(jobs).then(function(){toast("Rythme enregistré, prochaines newsletters préparées");}).catch(err);return;}
   if(a==="newpizza"){pizzaSheet(null);return;}
   if(a==="editpizza"){var zz=(state.pizzas||[]).filter(function(x){return x.id===t.getAttribute("data-pz");})[0];if(zz)pizzaSheet(zz);return;}
   if(a==="delpizza"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
@@ -1089,6 +1237,7 @@ document.addEventListener("click",function(ev){
   if(a==="saveinfo"){var title=val("i-sub").trim();if(!title){toast("Donne un titre");return;}
     var now=new Date().toISOString();setDoc("infos","i-"+Date.now().toString(36),{subject:title,date:now,manual:true,items:[{account:val("i-acc"),title:title,when:val("i-when"),detail:val("i-txt")}]}).then(function(){closeSheet();toast("Info ajoutée");}).catch(err);return;}
 });
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="t-new"){e.preventDefault();addTask();return;}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.getElementById("sheet").hidden)closeSheet();});
 function err(e){toast("Échec de l'enregistrement : "+((e&&e.message)||"réessaie"));}
 window.addEventListener("hashchange",render);
@@ -1097,5 +1246,3 @@ boot();
 </script>
 
 </body></html>
-
-<!-- maj 202612072115 -->

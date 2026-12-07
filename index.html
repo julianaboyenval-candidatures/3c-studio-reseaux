@@ -626,7 +626,7 @@ var NL_STEPS=[["idees","💡 Trouver les idées",10],["redaction","✍️ Faire 
 function nlStep(s){for(var i=0;i<NL_STEPS.length;i++)if(NL_STEPS[i][0]===s)return i;return 0;}
 function accOk(a){return !a||a==="3c"||state.filter[a]!==false;}
 function nlTasks(){
-  return (state.newsletters||[]).filter(function(n){return n.status!=="programmee"&&accOk(n.account);}).map(function(n){
+  return (state.newsletters||[]).filter(function(n){return n.sendDate&&n.status!=="programmee"&&accOk(n.account);}).map(function(n){
     var i=nlStep(n.status); var st=NL_STEPS[i];
     var label=st[0]==="validation"&&n.validationSentAt?"⏳ Attendre le retour de validation":st[1];
     return {virtual:true,nl:n.id,title:label+" — "+(n.subject?"« "+n.subject+" »":"newsletter du "+dShort(n.sendDate)),due:n.sendDate?addDays(n.sendDate,-st[2]):"",account:n.account||"3c",project:"Newsletter"};
@@ -677,7 +677,7 @@ function nlById(id){return (state.newsletters||[]).filter(function(x){return x.i
 function nlCfg(){return Object.assign({every:14,account:"zp",tool:"",start:""},state.nlcfg||{});}
 function viewNewsletters(){
   var c=nlCfg(); var t=ymd(new Date());
-  var l=(state.newsletters||[]).filter(function(n){return accOk(n.account);}).sort(function(a,b){return String(a.sendDate).localeCompare(String(b.sendDate));});
+  var l=(state.newsletters||[]).filter(function(n){return accOk(n.account);}).sort(function(a,b){return String(a.sendDate||"9999").localeCompare(String(b.sendDate||"9999"));});
   var cfg='<section class="panel" style="margin-bottom:18px"><div class="row"><h2>📰 Rythme</h2><div class="spacer"></div><span class="note">Une newsletter toutes les '+(c.every/7)+' semaines</span></div>'+
     '<div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">'+
     '<label for="nl-start">Prochain envoi<input type="date" id="nl-start" value="'+esc(c.start||"")+'"></label>'+
@@ -687,16 +687,17 @@ function viewNewsletters(){
     '<button class="primary" data-act="nlcfg">Enregistrer et préparer les 3 prochaines</button></div>'+
     '<p class="note">Étapes et échéances : idées J-10 · rédaction J-7 · validation J-5 · programmation J-2. Elles apparaissent aussi dans ta To-do.</p></section>';
   var cols=NL_STEPS.map(function(s){var items=l.filter(function(n){return (n.status||"idees")===s[0]&&!(s[0]==="programmee"&&n.sendDate<addDays(t,-21));});
-    return '<section class="pcol"><h3>'+s[1]+' <span class="note">'+items.length+'</span></h3>'+items.map(function(n){var due=s[2]?addDays(n.sendDate,-s[2]):"";var late=due&&due<t&&s[0]!=="programmee";
-      return '<button class="pcard nl" data-act="nlopen" data-nl="'+esc(n.id)+'"><span><b>'+esc(n.subject||"Newsletter du "+dShort(n.sendDate))+'</b><small>'+(n.account&&ACC[n.account]?'<span class="dot '+esc(n.account)+'"></span> ':'<span class="dot c3"></span> ')+'Envoi '+esc(frDate(n.sendDate))+(s[0]==="programmee"?(n.sendDate<=t?" · envoyée":""):(due?' · <span class="due'+(late?" late":"")+'">à faire avant le '+esc(dShort(due))+'</span>':""))+(n.validationSentAt&&s[0]==="validation"?" · ⏳ en attente du retour":"")+'</small></span></button>';}).join("")+'</section>';}).join("");
+    var when=function(n){return n.sendDate?"Envoi "+esc(frDate(n.sendDate))+(n.endDate?" → "+esc(dShort(n.endDate)):""):"💭 Idée en réserve · date à fixer";};
+    return '<section class="pcol"><h3>'+s[1]+' <span class="note">'+items.length+'</span></h3>'+items.map(function(n){var due=s[2]&&n.sendDate?addDays(n.sendDate,-s[2]):"";var late=due&&due<t&&s[0]!=="programmee";
+      return '<button class="pcard nl" data-act="nlopen" data-nl="'+esc(n.id)+'"><span><b>'+esc(n.subject||"Newsletter du "+dShort(n.sendDate))+'</b><small>'+(n.account&&ACC[n.account]?'<span class="dot '+esc(n.account)+'"></span> ':'<span class="dot c3"></span> ')+when(n)+(s[0]==="programmee"?(n.sendDate<=t?" · envoyée":""):(due?' · <span class="due'+(late?" late":"")+'">à faire avant le '+esc(dShort(due))+'</span>':""))+(n.validationSentAt&&s[0]==="validation"?" · ⏳ en attente du retour":"")+'</small></span></button>';}).join("")+'</section>';}).join("");
   var empty=!l.length?'<div class="empty"><strong>Aucune newsletter prévue</strong><span>Indique la date du prochain envoi ci-dessus et clique sur « Préparer » : les 3 prochaines sont créées, toutes les 2 semaines.</span></div>':"";
-  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">＋ Newsletter ponctuelle</button></div>'+cfg+(empty||'<div class="pipe nlpipe">'+cols+'</div>');
+  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">💭 ＋ Idée en réserve</button></div>'+cfg+(empty||'<div class="pipe nlpipe">'+cols+'</div>');
 }
 function nlSheet(n){
   var el=document.getElementById("sheet"); var i=nlStep(n.status); var c=nlCfg();
-  var to=[state.settings.to].filter(Boolean); var sub="Newsletter du "+dShort(n.sendDate)+" — à valider";
+  var to=[state.settings.to].filter(Boolean); var sub="Newsletter "+(n.sendDate?"du "+dShort(n.sendDate):"")+" — à valider";
   var body="Bonjour Nathalie,\n\nVoici la newsletter prévue pour le "+frDate(n.sendDate)+(n.subject?" : « "+n.subject+" »":"")+".\n\n"+(n.content||"")+"\n\nPouvez-vous me dire si elle vous convient ou ce qu'il faut modifier ?\n\nMerci,\n"+(state.settings.signature||"Juliana");
-  var steps='<ol class="nlsteps">'+NL_STEPS.slice(0,4).map(function(s,k){return '<li class="'+(k<i?"ok":k===i?"cur":"")+'">'+s[1]+(s[2]?'<small>avant le '+esc(dShort(addDays(n.sendDate,-s[2])))+'</small>':"")+'</li>';}).join("")+'</ol>';
+  var steps='<ol class="nlsteps">'+NL_STEPS.slice(0,4).map(function(s,k){return '<li class="'+(k<i?"ok":k===i?"cur":"")+'">'+s[1]+(s[2]&&n.sendDate?'<small>avant le '+esc(dShort(addDays(n.sendDate,-s[2])))+'</small>':"")+'</li>';}).join("")+'</ol>';
   var act="";
   if(n.status==="idees"||!n.status)act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="redaction">Idées trouvées → je rédige</button>';
   else if(n.status==="redaction")act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="validation">Newsletter faite → à faire valider</button>';
@@ -704,8 +705,8 @@ function nlSheet(n){
     '<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="programmation">Validée ✓ → à programmer</button>';
   else if(n.status==="programmation")act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="programmee">Programmée'+(c.tool?" sur "+esc(c.tool):"")+' ✓</button>';
   else act='<p class="note">✅ Programmée'+(n.sendDate<=ymd(new Date())?" et envoyée":"")+'.</p>';
-  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Newsletter"><div class="row"><h2>Newsletter du '+esc(frDate(n.sendDate))+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+steps+
-    '<div class="row" style="gap:12px"><label for="n-date" style="flex:1">Date d\'envoi<input type="date" id="n-date" value="'+esc(n.sendDate||"")+'"></label><label for="n-acc" style="flex:1">Compte<select id="n-acc">'+[["zp","Ze Pizza"],["fr","F&amp;R"],["3c","Les deux"]].map(function(o){return '<option value="'+o[0]+'"'+((n.account||"zp")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Newsletter"><div class="row"><h2>'+(n.sendDate?'Newsletter du '+esc(frDate(n.sendDate)):'💭 Idée de newsletter')+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+steps+
+    '<div class="row" style="gap:12px"><label for="n-date" style="flex:1">Date d\'envoi'+(n.sendDate?"":' <span class="note">(vide = idée en réserve)</span>')+'<input type="date" id="n-date" value="'+esc(n.sendDate||"")+'"></label><label for="n-acc" style="flex:1">Compte<select id="n-acc">'+[["zp","Ze Pizza"],["fr","F&amp;R"],["3c","Les deux"]].map(function(o){return '<option value="'+o[0]+'"'+((n.account||"zp")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
     '<label for="n-sub">Objet / titre<input id="n-sub" value="'+esc(n.subject||"")+'" placeholder="Ex. : La Moutarde arrive 🍕"></label>'+
     '<label for="n-ideas">💡 Idées'+(n.ideasBy==="claude"?' <span class="note">(proposées par Claude, garde ce qui te plaît)</span>':"")+'<textarea id="n-ideas" style="min-height:90px" placeholder="Nouvelle pizza du moment, événement F&amp;R, jeu concours…">'+esc(n.ideas||"")+'</textarea></label>'+
     '<label for="n-content">✍️ Contenu'+(n.contentBy==="claude"?' <span class="note">(brouillon de Claude)</span>':"")+'<textarea id="n-content" style="min-height:160px">'+esc(n.content||"")+'</textarea></label>'+
@@ -1206,8 +1207,8 @@ document.addEventListener("click",function(ev){
   if(a==="nlsent"){save("newsletters",t.getAttribute("data-nl"),Object.assign(nlFields(),{validationSentAt:new Date().toISOString()})).then(function(){closeSheet();toast("Validation notée comme envoyée");}).catch(err);return;}
   if(a==="nldel"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
     state.db.collection("newsletters").doc(t.getAttribute("data-nl")).delete().then(function(){closeSheet();toast("Newsletter supprimée");}).catch(err);return;}
-  if(a==="nlnew"){var d0=addDays(ymd(new Date()),14);var nid2="nl-"+d0+"-"+Date.now().toString(36).slice(-4);
-    setDoc("newsletters",nid2,{sendDate:d0,account:nlCfg().account,status:"idees",createdAt:new Date().toISOString()}).then(function(){setTimeout(function(){var n3=nlById(nid2);if(n3)nlSheet(n3);},300);}).catch(err);return;}
+  if(a==="nlnew"){var nid2="nl-idee-"+Date.now().toString(36);
+    setDoc("newsletters",nid2,{sendDate:"",account:nlCfg().account,status:"idees",createdAt:new Date().toISOString()}).then(function(){setTimeout(function(){var n3=nlById(nid2);if(n3)nlSheet(n3);},300);}).catch(err);return;}
   if(a==="nlcfg"){var st=val("nl-start");if(!st){toast("Indique la date du prochain envoi");return;}
     var cf={start:st,account:val("nl-acc"),every:+val("nl-every")||14,tool:val("nl-tool").trim(),updatedAt:new Date().toISOString()};
     var have={};(state.newsletters||[]).forEach(function(n){have[n.sendDate]=1;});var jobs=[setDoc("meta","newsletter",cf)];

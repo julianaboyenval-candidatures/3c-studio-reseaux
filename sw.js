@@ -1,5 +1,5 @@
 /* Garde l'appli 3C sur le téléphone pour qu'elle s'ouvre sans réseau. Les données passent par backend.js. */
-const VERSION = "69725473485d";
+const VERSION = "76b22fc187ee";
 const CACHE = "agency3c-" + VERSION, FONTS = "agency3c-fonts";
 const FILES = ["./", "index.html", "backend.js", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 

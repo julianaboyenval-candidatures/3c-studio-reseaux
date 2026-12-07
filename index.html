@@ -771,7 +771,7 @@ function viewNewsletters(){
 function nlSheet(n){
   var el=document.getElementById("sheet"); var i=nlStep(n.status); var c=nlCfg();
   var to=[state.settings.to].filter(Boolean); var sub="Newsletter "+(n.sendDate?"du "+dShort(n.sendDate):"")+" — à valider";
-  var body="Bonjour Nathalie,\n\nVoici la newsletter prévue pour le "+frDate(n.sendDate)+(n.subject?" : « "+n.subject+" »":"")+".\n\n"+(n.content||"")+"\n\nPouvez-vous me dire si elle vous convient ou ce qu'il faut modifier ?\n\nMerci,\n"+(state.settings.signature||"Juliana");
+  var body="Bonjour Nathalie,\n\nVoici la newsletter prévue pour le "+frDate(n.sendDate)+(n.subject?" : « "+n.subject+" »":"")+".\n\n"+(n.content||"")+"\n\nTu peux me dire si elle te convient ou ce qu'il faut modifier ?\n\nMerci,\n"+(state.settings.signature||"Juliana");
   var steps='<ol class="nlsteps">'+NL_STEPS.slice(0,4).map(function(s,k){return '<li class="'+(k<i?"ok":k===i?"cur":"")+'">'+s[1]+(s[2]&&n.sendDate?'<small>avant le '+esc(dShort(addDays(n.sendDate,-s[2])))+'</small>':"")+'</li>';}).join("")+'</ol>';
   var act="";
   if(n.status==="idees"||!n.status)act='<button class="primary" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="redaction">Idées trouvées → je rédige</button>';
@@ -1111,7 +1111,7 @@ function mailHtml(k){
   var rows=list.map(function(p){return "<tr><td>"+esc(frDate(p.date))+(p.time?"<br>"+esc(p.time):"")+"</td><td>"+esc(ACC[p.account]?ACC[p.account].name:p.account)+"</td><td>"+esc(p.format||"Post")+"</td><td><b>"+esc(p.theme)+"</b><br><span style=\"color:#555\">"+esc(p.caption||"").replace(/\n/g,"<br>")+"</span></td></tr>";}).join("");
   return "<p>Bonjour Nathalie,</p><p>Voici le calendrier éditorial prévu pour <b>"+esc(monthLabel(k))+"</b> sur les comptes Ze Pizza et Fourchette &amp; Roulette ("+list.length+" publications). Les visuels seront préparés à partir de ce planning.</p>"+
     "<table style=\"border-collapse:collapse;width:100%;font-size:13px\" border=\"1\" cellpadding=\"6\"><tr style=\"background:#f2f2f2\"><th>Date</th><th>Compte</th><th>Format</th><th>Sujet et texte</th></tr>"+rows+"</table>"+
-    "<p><b>Pour valider :</b> répondez simplement « OK » à ce mail. Pour une modification, répondez en indiquant la date et le sujet de la publication concernée avec votre remarque. Les visuels et les Reels seront préparés après votre accord.</p><p>"+esc(s.signature).replace(/\n/g,"<br>")+"</p>";
+    "<p><b>Pour valider :</b> réponds simplement « OK » à ce mail. Pour une modification, réponds en m'indiquant la date et le sujet de la publication concernée avec ta remarque. Je prépare les visuels et les Reels dès que tu m'as donné ton accord.</p><p>"+esc(s.signature).replace(/\n/g,"<br>")+"</p>";
 }
 function openSend(){
   var k=state.month,s=state.settings; var el=document.getElementById("sheet");
@@ -1130,7 +1130,7 @@ function mailText(k){
   var s=state.settings; var list=monthPosts(k).filter(function(p){return p.status!=="refuse";});
   return "Bonjour Nathalie,\n\nVoici le calendrier éditorial prévu pour "+monthLabel(k)+" sur les comptes Ze Pizza et Fourchette & Roulette ("+list.length+" publications). Les visuels seront préparés à partir de ce planning.\n\n"+
     list.map(function(p){return "• "+frDate(p.date)+(p.time?" "+p.time:"")+" · "+(ACC[p.account]?ACC[p.account].name:p.account)+" · "+(p.format||"Post")+"\n  "+(p.theme||"")+"\n  "+String(p.caption||"").replace(/\n/g,"\n  ");}).join("\n\n")+
-    "\n\nPour valider : répondez simplement « OK » à ce mail. Pour une modification, indiquez la date et le sujet de la publication concernée avec votre remarque. Les visuels et les Reels seront préparés après votre accord.\n\n"+String(s.signature||"");
+    "\n\nPour valider : réponds simplement « OK » à ce mail. Pour une modification, indique-moi la date et le sujet de la publication concernée avec ta remarque. Je prépare les visuels et les Reels dès que tu m'as donné ton accord.\n\n"+String(s.signature||"");
 }
 function subjectOf(k){return "Calendrier éditorial "+monthLabel(k)+" · Ze Pizza & Fourchette et Roulette · 3C Agency";}
 function sendNow(btn){

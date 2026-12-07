@@ -153,6 +153,14 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .trow .ttl{all:unset;cursor:pointer;flex:1;min-width:0}
 .trow .tag{font-size:11px;background:var(--bg2);border-radius:999px;padding:2px 8px;color:var(--muted)}
 .due{font-size:12px;color:var(--muted);white-space:nowrap}.due.today{color:var(--accent);font-weight:700}.due.late{color:var(--bad);font-weight:700}
+.dot.fa{background:#2f7fc4}
+.mlist{display:grid;gap:10px}
+.mcard{all:unset;cursor:pointer;display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.mcard:hover{border-color:var(--accent)}.mcard:focus-visible{outline:2px solid var(--accent)}
+.mdate{display:grid;place-items:center;min-width:46px;padding:6px;border-radius:12px;background:var(--bg2);font-size:11px;color:var(--muted);text-transform:uppercase}
+.mdate b{font-size:20px;color:var(--ink,inherit);line-height:1}
+.mbody{display:grid;gap:3px;min-width:0}.mbody b{display:flex;gap:6px;align-items:center}.mbody small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crf{font-family:inherit;line-height:1.5}
 .dot.c3{background:linear-gradient(135deg,#e8833a,#c4532f)}
 .pcard.nl{grid-template-columns:minmax(0,1fr);padding:10px 12px}.pcard.nl small{display:block;margin-top:4px;line-height:1.4}
 .nlsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -337,10 +345,13 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
     <a href="#calendrier"><i>🏠</i>Tableau de bord</a>
     <a href="#valider"><i>✅</i>À valider</a>
     <a href="#taches"><i>📝</i>To-do</a>
+    <a href="#reunions"><i>🗒</i>Comptes rendus</a>
     <div class="nlab">Création</div>
     <a href="#pizzas"><i>🍕</i>Pizzas du moment</a>
     <a href="#newsletters"><i>📰</i>Newsletters</a>
     <a href="#photos"><i>📸</i>Photothèque</a>
+    <div class="nlab">Projets</div>
+    <a href="#fa"><i>🏃</i>Foulées Agésinates</a>
     <div class="nlab">Sources</div>
     <a href="#infos"><i>💌</i>Infos de Nathalie</a>
     <a href="#reglages"><i>⚙️</i>Réglages</a>
@@ -372,7 +383,7 @@ var DEFAULTS = {
   rhythmZp:2, rhythmFr:1, slotsZp:"mar 18:30, ven 11:30", slotsFr:"jeu 12:00"
 };
 
-var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, tasks:[], newsletters:[], nlcfg:{}, settings:Object.assign({},DEFAULTS),
+var state = {posts:[], months:{}, infos:[], photos:[], pizzas:[], shooting:{}, tasks:[], newsletters:[], nlcfg:{}, meetings:[], mfilter:"", settings:Object.assign({},DEFAULTS),
   month:null, filter:{zp:true,fr:true}, ready:false, db:null, mcp:null};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -437,6 +448,7 @@ function boot(){
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
     db.collection("infos").onSnapshot(function(s){state.infos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("questions").onSnapshot(function(s){state.questions=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
+    db.collection("meetings").onSnapshot(function(s){state.meetings=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("tasks").onSnapshot(function(s){state.tasks=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("newsletters").onSnapshot(function(s){state.newsletters=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("meta").doc("newsletter").onSnapshot(function(s){state.nlcfg=(s.exists&&s.data())||{};render();},onErr);
@@ -450,7 +462,7 @@ function boot(){
 function onErr(e){document.getElementById("conn").textContent="Erreur de lecture : "+(e&&e.message||"");state.ready=true;render();}
 
 /* ---------- rendu ---------- */
-function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","taches","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
+function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","taches","reunions","fa","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
 function monthPosts(k){return state.posts.filter(function(p){return (p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});}
 function visible(list){return list.filter(function(p){return state.filter[p.account]!==false;});}
 
@@ -473,6 +485,8 @@ function render(){
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
   else if(r==="taches")html=viewTodo();
+  else if(r==="reunions")html=viewMeetings();
+  else if(r==="fa")html=viewFA();
   else if(r==="newsletters")html=viewNewsletters();
   else if(r==="photos")html=viewPhotos();
   else html=viewReglages();
@@ -621,6 +635,58 @@ function viewInfos(){
   }).join("")+'</div>';
 }
 
+/* ---------- Clients, Foulées Agésinates, comptes rendus ---------- */
+var CLIENTS=[["3c","3C Agency"],["zp","Ze Pizza"],["fr","F&R"],["fa","Foulées Agésinates"]];
+function clientName(k){for(var i=0;i<CLIENTS.length;i++)if(CLIENTS[i][0]===k)return CLIENTS[i][1];return "3C Agency";}
+function clientOpts(sel){return CLIENTS.map(function(o){return '<option value="'+o[0]+'"'+((sel||"3c")===o[0]?" selected":"")+'>'+esc(o[1])+'</option>';}).join("");}
+function clientDot(k){return '<span class="dot '+(k==="zp"||k==="fr"||k==="fa"?k:"c3")+'" title="'+esc(clientName(k))+'"></span>';}
+function taskAddForm(preset,ph){return '<form class="panel tadd" data-form="tadd" style="margin-bottom:18px"><label for="t-new" class="sr">Nouvelle tâche</label><input id="t-new" placeholder="'+esc(ph||"＋ Ajouter une tâche… (ex. : relancer Nathalie pour le prix)")+'" autocomplete="off">'+
+  '<label for="t-due" class="sr">Échéance</label><input type="date" id="t-due"><label for="t-acc" class="sr">Client</label><select id="t-acc">'+clientOpts(preset)+'</select><button class="primary" data-act="tadd">Ajouter</button></form>';}
+function meetById(id){return (state.meetings||[]).filter(function(x){return x.id===id;})[0];}
+function actionLines(m){return String(m.actions||"").split("\n").map(function(l){return l.replace(/^\s*[-•*☐]\s*/,"").trim();}).filter(Boolean);}
+function meetCard(m){var a=actionLines(m),done=(m.tasksCreated||[]).length;
+  var first=String(m.notes||m.decisions||"").split("\n").filter(Boolean).slice(0,2).join(" · ");
+  return '<button class="mcard" data-act="mopen" data-m="'+esc(m.id)+'"><span class="mdate"><b>'+esc(m.date?String(+m.date.slice(8,10)):"?")+'</b>'+esc(m.date?MOIS_MIN[+m.date.slice(5,7)-1].slice(0,4).replace(/é$/,"é")+".":"")+'</span><span class="mbody"><b>'+clientDot(m.client)+' '+esc(m.title||"Réunion")+'</b><small>'+esc(first||"Pas encore de notes")+'</small>'+
+    (a.length?'<small class="note">✓ '+a.length+' action'+(a.length>1?"s":"")+(done?" · "+done+" en tâches":"")+'</small>':"")+'</span></button>';}
+function meetList(client){var l=(state.meetings||[]).filter(function(m){return client?m.client===client:accOk(m.client);}).sort(function(a,b){return String(b.date||"").localeCompare(String(a.date||""));});
+  return l.length?'<div class="mlist">'+l.map(meetCard).join("")+'</div>':'<div class="empty"><strong>Aucun compte rendu</strong><span>Crée-en un pendant ou juste après la réunion : notes, décisions, actions. Les actions deviennent des tâches en un clic.</span></div>';}
+function viewMeetings(){var f=state.mfilter||"";
+  var chips='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">'+[["","Tous"]].concat(CLIENTS).map(function(o){return '<button class="'+(f===o[0]?"primary":"ghost")+'" data-act="mfilter" data-c="'+o[0]+'">'+(o[0]?clientDot(o[0])+" ":"")+esc(o[1])+'</button>';}).join("")+'</div>';
+  return '<div class="row"><h1>Comptes rendus</h1><div class="spacer"></div><button class="primary" data-act="mnew" data-c="'+esc(f)+'">＋ Nouveau CR</button></div><p class="muted">Les notes de tes réunions, par client. Les lignes d\'actions peuvent devenir des tâches dans ta To-do.</p>'+chips+meetList(f);}
+function viewFA(){var t=ymd(new Date());
+  var open=(state.tasks||[]).filter(function(x){return x.account==="fa"&&!x.done;}).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"));});
+  var done=(state.tasks||[]).filter(function(x){return x.account==="fa"&&x.done;});
+  return '<div class="row"><h1>🏃 Foulées Agésinates</h1><div class="spacer"></div><button class="primary" data-act="mnew" data-c="fa">＋ CR de réunion</button></div>'+
+    '<p class="muted">Projet Foulées Agésinates : motifs du site, affiches, flyers… Le suivi des publications pourra s\'ajouter plus tard.</p>'+
+    '<h2 style="margin:18px 0 10px">À faire</h2>'+taskAddForm("fa","＋ Ajouter une tâche FA… (ex. : envoyer la maquette du flyer)")+
+    (open.length?'<ul class="tlist" style="margin-bottom:12px">'+open.map(taskRow).join("")+'</ul>':'<p class="note">Rien en cours.</p>')+
+    (done.length?'<details class="tgroup"><summary>✓ Fait ('+done.length+')</summary><ul class="tlist">'+done.map(taskRow).join("")+'</ul></details>':"")+
+    '<h2 style="margin:22px 0 10px">Comptes rendus de réunion</h2>'+meetList("fa");}
+function meetDraftKey(id){return "3c.cr."+(id||"new");}
+function meetSheet(m){
+  m=m||{}; var el=document.getElementById("sheet"); var d={};
+  try{d=JSON.parse(localStorage.getItem(meetDraftKey(m.id))||"{}");}catch(e){}
+  var v=function(k){return d[k]!=null?d[k]:(m[k]||"");};
+  var made=m.tasksCreated||[]; var acts=actionLines(m); var todo=acts.filter(function(a){return made.indexOf(a)<0;});
+  el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Compte rendu"><div class="row"><h2>'+(m.id?"Compte rendu":"Nouveau compte rendu")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
+    '<div class="row" style="gap:12px;flex-wrap:wrap"><label for="m-date" style="flex:1;min-width:140px">Date<input type="date" id="m-date" value="'+esc(v("date")||ymd(new Date()))+'"></label>'+
+    '<label for="m-client" style="flex:1;min-width:160px">Client<select id="m-client">'+clientOpts(v("client")||m.client)+'</select></label></div>'+
+    '<label for="m-title">Titre<input id="m-title" value="'+esc(v("title"))+'" placeholder="Ex. : Réunion Foulées Agésinates"></label>'+
+    '<label for="m-who">Participants<input id="m-who" value="'+esc(v("who"))+'" placeholder="Qui était là ?"></label>'+
+    '<label for="m-notes">📝 Notes<textarea id="m-notes" class="crf" style="min-height:200px" placeholder="Ce qui s\'est dit…">'+esc(v("notes"))+'</textarea></label>'+
+    '<label for="m-dec">✅ Décisions<textarea id="m-dec" class="crf" style="min-height:80px" placeholder="Ce qui a été décidé">'+esc(v("decisions"))+'</textarea></label>'+
+    '<label for="m-act">☐ Actions <span class="note">(une par ligne · ajoute « @JJ/MM » pour une échéance)</span><textarea id="m-act" class="crf" style="min-height:100px" placeholder="- Créer l\'affiche @15/12&#10;- Envoyer les motifs au webmaster">'+esc(v("actions"))+'</textarea></label>'+
+    (made.length?'<p class="note">Déjà en tâches : '+made.map(esc).join(" · ")+'</p>':"")+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" data-act="msave" data-m="'+esc(m.id||"")+'">Enregistrer</button>'+
+    (m.id?'<button data-act="mtasks" data-m="'+esc(m.id)+'">➜ Créer les tâches'+(todo.length?" ("+todo.length+")":"")+'</button><button class="ghost" data-act="mdel" data-m="'+esc(m.id)+'">Supprimer</button>':"")+'</div>'+
+    '<p class="note">Brouillon gardé automatiquement sur cet appareil tant que tu n\'as pas enregistré.</p></div></div>';
+  el.hidden=false;
+}
+function meetFields(){return {date:val("m-date"),client:val("m-client"),title:val("m-title").trim(),who:val("m-who").trim(),notes:val("m-notes"),decisions:val("m-dec"),actions:val("m-act")};}
+function parseDue(line){var m=/@(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(line);if(!m)return {title:line,due:""};
+  var t=new Date(),y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):t.getFullYear();var d=ymd(new Date(y,+m[2]-1,+m[1]));if(!m[3]&&d<ymd(t))d=ymd(new Date(y+1,+m[2]-1,+m[1]));
+  return {title:line.replace(m[0],"").replace(/\s+/g," ").trim(),due:d};}
+
 /* ---------- To-do (façon Asana) ---------- */
 var NL_STEPS=[["idees","💡 Trouver les idées",10],["redaction","✍️ Faire la newsletter",7],["validation","📤 Envoyer en validation",5],["programmation","⏰ Programmer",2],["programmee","✅ Programmée",0]];
 function nlStep(s){for(var i=0;i<NL_STEPS.length;i++)if(NL_STEPS[i][0]===s)return i;return 0;}
@@ -636,7 +702,7 @@ function taskBucket(d,today){if(!d)return 4;if(d<today)return 0;if(d===today)ret
 function dueTasksCount(){var t=ymd(new Date());return (state.tasks||[]).filter(function(x){return !x.done&&x.due&&x.due<=t;}).length+nlTasks().filter(function(x){return x.due&&x.due<=t;}).length;}
 function taskRow(x){
   var t=ymd(new Date()); var late=x.due&&x.due<t;
-  var acc=x.account&&ACC[x.account]?'<span class="dot '+esc(x.account)+'" title="'+esc(ACC[x.account].name)+'"></span>':'<span class="dot c3" title="3C Agency"></span>';
+  var acc=clientDot(x.account);
   var due=x.due?'<span class="due'+(late?" late":x.due===t?" today":"")+'">'+esc(x.due===t?"Aujourd'hui":x.due===addDays(t,1)?"Demain":frDate(x.due))+'</span>':"";
   if(x.virtual)return '<li class="trow"><button class="tck" data-act="nlopen" data-nl="'+esc(x.nl)+'" aria-label="Ouvrir la newsletter">📰</button><button class="ttl" data-act="nlopen" data-nl="'+esc(x.nl)+'">'+esc(x.title)+'</button>'+acc+due+'</li>';
   return '<li class="trow'+(x.done?" done":"")+'"><button class="tck" data-act="tdone" data-tk="'+esc(x.id)+'" aria-label="'+(x.done?"Rouvrir":"Marquer comme fait")+'" aria-pressed="'+(!!x.done)+'">'+(x.done?"✓":"")+'</button>'+
@@ -649,19 +715,18 @@ function viewTodo(){
   l.forEach(function(x){groups[taskBucket(x.due,t)][1].push(x);});
   groups.forEach(function(g){g[1].sort(function(a,b){return String(a.due||"").localeCompare(String(b.due||""));});});
   var done=(state.tasks||[]).filter(function(x){return x.done&&accOk(x.account);}).sort(function(a,b){return String(b.doneAt||"").localeCompare(String(a.doneAt||""));}).slice(0,15);
-  var add='<form class="panel tadd" data-form="tadd" style="margin-bottom:18px"><label for="t-new" class="sr">Nouvelle tâche</label><input id="t-new" placeholder="＋ Ajouter une tâche… (ex. : relancer Nathalie pour le prix)" autocomplete="off">'+
-    '<label for="t-due" class="sr">Échéance</label><input type="date" id="t-due"><label for="t-acc" class="sr">Compte</label><select id="t-acc"><option value="3c">3C Agency</option><option value="zp">Ze Pizza</option><option value="fr">F&amp;R</option></select><button class="primary" data-act="tadd">Ajouter</button></form>';
+  var add=taskAddForm("3c");
   var body=groups.filter(function(g){return g[1].length;}).map(function(g){return '<section class="tgroup"><h3>'+g[0]+' <span class="note">'+g[1].length+'</span></h3><ul class="tlist">'+g[1].map(taskRow).join("")+'</ul></section>';}).join("");
   if(!body)body='<div class="empty"><strong>Rien à faire pour l\'instant 🎉</strong><span>Ajoute une tâche ci-dessus. Les étapes des newsletters apparaissent ici toutes seules.</span></div>';
   var dn=done.length?'<details class="tgroup"><summary>✓ Terminées récemment ('+done.length+')</summary><ul class="tlist">'+done.map(taskRow).join("")+'</ul></details>':"";
-  return '<div class="row"><h1>To-do</h1></div><p class="muted">Tes tâches 3C, Ze Pizza et F&amp;R, triées par échéance. Clique sur le rond pour cocher, sur le texte pour modifier. Les étapes des newsletters s\'ajoutent automatiquement.</p>'+add+body+dn;
+  return '<div class="row"><h1>To-do</h1></div><p class="muted">Tes tâches 3C, Ze Pizza, F&amp;R et Foulées Agésinates, triées par échéance. Clique sur le rond pour cocher, sur le texte pour modifier. Les étapes des newsletters s\'ajoutent automatiquement.</p>'+add+body+dn;
 }
 function taskSheet(x){
   x=x||{}; var el=document.getElementById("sheet");
   el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Tâche"><div class="row"><h2>Tâche</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
     '<label for="tk-title">Titre<input id="tk-title" value="'+esc(x.title||"")+'"></label>'+
     '<div class="row" style="gap:12px"><label for="tk-due" style="flex:1">Échéance<input type="date" id="tk-due" value="'+esc(x.due||"")+'"></label>'+
-    '<label for="tk-acc" style="flex:1">Compte<select id="tk-acc">'+[["3c","3C Agency"],["zp","Ze Pizza"],["fr","F&amp;R"]].map(function(o){return '<option value="'+o[0]+'"'+((x.account||"3c")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+    '<label for="tk-acc" style="flex:1">Client<select id="tk-acc">'+clientOpts(x.account)+'</select></label></div>'+
     '<label for="tk-proj">Projet / étiquette (facultatif)<input id="tk-proj" value="'+esc(x.project||"")+'" placeholder="Ex. : Shooting, Pizza du moment, Compta…"></label>'+
     '<label for="tk-notes">Notes<textarea id="tk-notes" style="min-height:120px">'+esc(x.notes||"")+'</textarea></label>'+
     '<div class="row" style="gap:8px"><button class="primary" data-act="tsave" data-tk="'+esc(x.id||"")+'">Enregistrer</button>'+(x.id?'<button data-act="tdel" data-tk="'+esc(x.id)+'">Supprimer</button>':"")+'</div></div></div>';
@@ -1193,6 +1258,20 @@ document.addEventListener("click",function(ev){
     setDoc("meta","settings",s).then(function(){toast("Réglages enregistrés");}).catch(err);return;}
   if(a==="clearex"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer : supprimer les exemples";return;}
     var ex=state.posts.filter(function(x){return x.example;});Promise.all(ex.map(function(x){return state.db.collection("posts").doc(x.id).delete();})).then(function(){toast("Exemples supprimés");}).catch(err);return;}
+  if(a==="mfilter"){state.mfilter=t.getAttribute("data-c")||"";render();return;}
+  if(a==="mnew"){meetSheet({client:t.getAttribute("data-c")||"3c"});return;}
+  if(a==="mopen"){var mm=meetById(t.getAttribute("data-m"));if(mm)meetSheet(mm);return;}
+  if(a==="msave"){var mid=t.getAttribute("data-m");var mf=meetFields();if(!mf.title)mf.title="Réunion "+clientName(mf.client);mf.updatedAt=new Date().toISOString();
+    var isNew=!mid;if(isNew){mid="cr-"+(mf.date||ymd(new Date()))+"-"+Date.now().toString(36).slice(-4);mf.createdAt=mf.updatedAt;}
+    (isNew?setDoc("meetings",mid,mf):save("meetings",mid,mf)).then(function(){try{localStorage.removeItem(meetDraftKey(isNew?"":mid));localStorage.removeItem(meetDraftKey(mid));}catch(e){}
+      toast("Compte rendu enregistré");setTimeout(function(){var m2=meetById(mid);if(m2)meetSheet(m2);},300);}).catch(err);return;}
+  if(a==="mtasks"){var mid2=t.getAttribute("data-m");var mf2=meetFields();var m3=meetById(mid2)||{};var made=(m3.tasksCreated||[]).slice();
+    var lines=actionLines(mf2).filter(function(l){return made.indexOf(l)<0;});if(!lines.length){toast("Aucune nouvelle action à transformer");return;}
+    var jobs=lines.map(function(l,k){var pd=parseDue(l);made.push(l);return setDoc("tasks","t-"+Date.now().toString(36)+k,{title:pd.title,due:pd.due,account:mf2.client,project:"CR "+(mf2.date?dShort(mf2.date):""),notes:"Issue du compte rendu « "+(mf2.title||"Réunion")+" »",done:false,by:"moi",meetingId:mid2,createdAt:new Date().toISOString()});});
+    jobs.push(save("meetings",mid2,Object.assign(mf2,{tasksCreated:made,updatedAt:new Date().toISOString()})));
+    Promise.all(jobs).then(function(){try{localStorage.removeItem(meetDraftKey(mid2));}catch(e){}toast(lines.length+" tâche"+(lines.length>1?"s":"")+" ajoutée"+(lines.length>1?"s":"")+" à la To-do");setTimeout(function(){var m4=meetById(mid2);if(m4)meetSheet(m4);},300);}).catch(err);return;}
+  if(a==="mdel"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
+    state.db.collection("meetings").doc(t.getAttribute("data-m")).delete().then(function(){closeSheet();toast("Compte rendu supprimé");}).catch(err);return;}
   if(a==="tadd"){ev.preventDefault();addTask();return;}
   if(a==="tdone"){var tk=taskById(t.getAttribute("data-tk"));if(tk){var wd=!tk.done;save("tasks",tk.id,{done:wd,doneAt:wd?new Date().toISOString():""}).then(function(){toast(wd?"Fait ✓":"Rouverte");}).catch(err);}return;}
   if(a==="tedit"){var tk2=taskById(t.getAttribute("data-tk"));if(tk2)taskSheet(tk2);return;}
@@ -1238,6 +1317,8 @@ document.addEventListener("click",function(ev){
   if(a==="saveinfo"){var title=val("i-sub").trim();if(!title){toast("Donne un titre");return;}
     var now=new Date().toISOString();setDoc("infos","i-"+Date.now().toString(36),{subject:title,date:now,manual:true,items:[{account:val("i-acc"),title:title,when:val("i-when"),detail:val("i-txt")}]}).then(function(){closeSheet();toast("Info ajoutée");}).catch(err);return;}
 });
+document.addEventListener("input",function(e){var x=e.target;if(!x||!x.id||!/^m-/.test(x.id))return;var b=document.querySelector('[data-act="msave"]');if(!b)return;
+  try{localStorage.setItem(meetDraftKey(b.getAttribute("data-m")),JSON.stringify({date:val("m-date"),client:val("m-client"),title:val("m-title"),who:val("m-who"),notes:val("m-notes"),decisions:val("m-dec"),actions:val("m-act")}));}catch(err){}});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="t-new"){e.preventDefault();addTask();return;}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.getElementById("sheet").hidden)closeSheet();});
 function err(e){toast("Échec de l'enregistrement : "+((e&&e.message)||"réessaie"));}

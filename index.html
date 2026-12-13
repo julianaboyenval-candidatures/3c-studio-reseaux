@@ -137,6 +137,18 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .card .vis .zhint{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 8px;font-size:13px}
 .card .vis .pvtag{position:absolute;left:10px;bottom:10px;background:rgba(255,250,243,.92);color:#5a3a22;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600}
 .card .vis .pvcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.5);color:#fff;border-radius:999px;padding:2px 8px;font-size:11px}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;border-radius:14px;-webkit-overflow-scrolling:touch}
+.gal figure{flex:0 0 100%;scroll-snap-align:center;margin:0;position:relative}
+.gal figure button{all:unset;display:block;cursor:zoom-in;width:100%}
+.gal img{width:100%;display:block;border-radius:12px}
+.gal figcaption{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600}
+.galnote{margin:0;font-size:13px;color:var(--muted)}
+.card .vis .gal{width:100%;height:100%;gap:0;border-radius:0}
+.card .vis .gal figure,.card .vis .gal figure button{height:100%}
+.card .vis .gal img{height:100%;object-fit:cover;border-radius:0}
+.lbgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:100%;max-width:900px}
+.lbgal figure{flex:0 0 100%;scroll-snap-align:center;margin:0;display:grid;place-items:center;position:relative}
+.lbgal figcaption{position:absolute;top:8px;right:12px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px}
 .card .strip{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto}
 .card .strip button{all:unset;cursor:zoom-in;flex:0 0 auto}
 .card .strip img{width:56px;height:70px;object-fit:cover;border-radius:8px;display:block}
@@ -434,6 +446,12 @@ function addMonths(k,n){var p=k.split("-");var d=new Date(+p[0],+p[1]-1+n,1);ret
 function frDate(s){if(!s)return "";var p=s.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);return DOW[(d.getDay()+6)%7]+" "+(+p[2])+" "+MONTHS[+p[1]-1];}
 function toast(t){var el=document.getElementById("toast");el.textContent=t;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){el.hidden=true;},2600);}
 function imgOf(p){return safeUrl(p.visualUrl)||safeUrl(p.imageUrl)||"";}
+function galHtml(p,big){
+  var reel=safeUrl(p.reelUrl); var cov=safeUrl(p.coverUrl)||imgOf(p);
+  if(reel)return '<p class="galnote">🎬 C\'est une vidéo : appuie sur ▶ pour la regarder.</p><video controls playsinline preload="metadata"'+(cov?' poster="'+esc(cov)+'"':'')+' src="'+esc(reel)+'" style="width:100%;max-height:'+(big?"62vh":"420px")+';border-radius:14px;background:#000"></video>';
+  var pv=previewOf(p); var n=pv.urls.length; if(!n)return "";
+  return (n>1?'<p class="galnote">🖼️ Carrousel de '+n+' images : fais glisser pour toutes les voir.</p>':'')+'<div class="gal">'+pv.urls.map(function(u,i){return '<figure><button data-act="zoom" data-id="'+esc(p.id||"")+'" data-i="'+i+'" data-src="'+esc(u)+'" aria-label="Agrandir l\'image '+(i+1)+'"><img alt="Image '+(i+1)+'" src="'+esc(u)+'"></button>'+(n>1?'<figcaption>'+(i+1)+' / '+n+'</figcaption>':'')+'</figure>';}).join("")+'</div>';
+}
 function previewOf(p){
   var v=(Array.isArray(p.visualUrls)?p.visualUrls:[]).map(safeUrl).filter(Boolean);
   if(!v.length&&safeUrl(p.visualUrl))v=[safeUrl(p.visualUrl)];
@@ -655,9 +673,11 @@ function card(p){
   var rush=Array.isArray(p.rushNames)&&p.rushNames.length?'<div class="note">🎬 Rushs : '+p.rushNames.map(esc).join(", ")+'</div>':"";
   var pv=previewOf(p);
   var tag=reel?"":(pv.kind==="photo"?'<span class="pvtag">📷 Photo prévue · le texte sera ajouté</span>':(pv.kind==="visuel"&&p.status==="propose"?'<span class="pvtag">👀 Aperçu du visuel</span>':""));
-  var strip=pv.urls.length>1?'<div class="strip">'+pv.urls.map(function(u,i){return '<button data-act="zoom" data-src="'+esc(u)+'" aria-label="Agrandir l\'image '+(i+1)+'"><img alt="" src="'+esc(u)+'"></button>';}).join("")+'</div>':"";
-  var media = reel ? '<video controls playsinline preload="metadata" src="'+esc(reel)+'" style="width:100%;height:100%;object-fit:cover;background:#000"></video>' :
-    pv.urls.length ? '<button class="zoomable" data-act="zoom" data-src="'+esc(pv.urls[0])+'" aria-label="Agrandir le visuel"><img alt="Visuel : '+esc(p.theme)+'" src="'+esc(pv.urls[0])+'"><span class="zhint">🔍</span></button>'+tag+(pv.urls.length>1?'<span class="pvcount">1 / '+pv.urls.length+'</span>':"") :
+  var strip=pv.urls.length>1?'<div class="strip">'+pv.urls.map(function(u,i){return '<button data-act="zoom" data-id="'+esc(p.id)+'" data-i="'+i+'" data-src="'+esc(u)+'" aria-label="Agrandir l\'image '+(i+1)+'"><img alt="" src="'+esc(u)+'"></button>';}).join("")+'</div>':"";
+  var cov=safeUrl(p.coverUrl)||im;
+  var media = reel ? '<video controls playsinline preload="metadata"'+(cov?' poster="'+esc(cov)+'"':'')+' src="'+esc(reel)+'" style="width:100%;height:100%;object-fit:cover;background:#000"></video><span class="pvtag">🎬 Vidéo · appuie sur ▶</span>' :
+    pv.urls.length>1 ? '<div class="gal">'+pv.urls.map(function(u,i){return '<figure><button data-act="zoom" data-id="'+esc(p.id)+'" data-i="'+i+'" data-src="'+esc(u)+'" aria-label="Agrandir l\'image '+(i+1)+'"><img alt="Image '+(i+1)+' : '+esc(p.theme)+'" src="'+esc(u)+'"></button><figcaption>'+(i+1)+' / '+pv.urls.length+' · glisse →</figcaption></figure>';}).join("")+'</div>'+tag :
+    pv.urls.length ? '<button class="zoomable" data-act="zoom" data-src="'+esc(pv.urls[0])+'" aria-label="Agrandir le visuel"><img alt="Visuel : '+esc(p.theme)+'" src="'+esc(pv.urls[0])+'"><span class="zhint">🔍</span></button>'+tag :
     '<div class="ph">'+(p.photoHint?esc(p.photoHint):(p.format==="Reel"?"Montage créé après validation de l'équipe":"Visuel créé après validation de l'équipe"))+'</div>';
   return '<article class="card"><div class="vis"'+(p.format==="Reel"?' style="aspect-ratio:9/16"':"")+'>'+media+
     '<span class="acc '+esc(p.account)+'">'+esc(ACC[p.account]?ACC[p.account].name:p.account)+'</span>'+(p.example?'<span class="ex">Exemple</span>':"")+'</div>'+strip+
@@ -1162,8 +1182,8 @@ var RV_TAGS=["Changer de rush","Trop rapide","Trop lent","Couper ce passage","Te
 function reviewSheet(p){
   RV.id=p.id; RV.notes=[]; try{RV.notes=JSON.parse(localStorage.getItem(rvDraftKey(p.id))||"[]")||[];}catch(e){RV.notes=[];}
   var reel=safeUrl(p.reelUrl); var pv=previewOf(p); var el=document.getElementById("sheet");
-  var media=reel?'<video id="rv-video" controls playsinline preload="metadata" src="'+esc(reel)+'" style="width:100%;max-height:62vh;border-radius:14px;background:#000"></video>':
-    (pv.urls.length?pv.urls.map(function(u){return '<img alt="Visuel" src="'+esc(u)+'" style="width:100%;border-radius:14px">';}).join(""):'<div class="empty"><strong>Pas encore de visuel</strong></div>');
+  var media=reel?galHtml(p,true).replace('<video ','<video id="rv-video" '):
+    (pv.urls.length?galHtml(p,true):'<div class="empty"><strong>Pas encore de visuel</strong></div>');
   el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Relecture">'+
     '<div class="row"><h2>'+(reel?"Relecture du montage":"Relecture du visuel")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
     '<p class="note">'+esc(p.theme||"")+' · '+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</p>'+media+
@@ -1204,7 +1224,7 @@ function openSheet(p){
   var im=imgOf(p);
   el.innerHTML='<div class="sheet" data-act="closebg"><div class="in" role="dialog" aria-label="Publication">'+
     '<div class="row"><h2>'+(isNew?"Nouvelle publication":"Publication")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
-    (im?'<img alt="" src="'+esc(im)+'" style="border-radius:10px;max-height:320px;object-fit:cover">':"")+
+    (isNew?"":galHtml(p,false))+
     (isNew?"":'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="pill s-'+esc(p.status)+'">'+esc(ST[p.status]||p.status)+'</span>'+cardActions(p).replace(/<button[^>]*data-act="open"[^>]*>[^<]*<\/button>/,"")+'</div>')+
     '<div class="grid2"><label for="e-acc">Compte<select id="e-acc"><option value="zp"'+(p.account==="zp"?" selected":"")+'>Ze Pizza</option><option value="fr"'+(p.account==="fr"?" selected":"")+'>Fourchette &amp; Roulette</option></select></label>'+
     '<label for="e-fmt">Format<select id="e-fmt">'+["Post","Carrousel","Story","Reel"].map(function(x){return '<option'+(p.format===x?" selected":"")+'>'+x+'</option>';}).join("")+'</select></label>'+
@@ -1215,7 +1235,6 @@ function openSheet(p){
     '<label for="e-theme">Sujet<input id="e-theme" value="'+esc(p.theme)+'"></label>'+
     '<label for="e-cap">Légende<textarea id="e-cap" style="min-height:180px">'+esc(p.caption)+'</textarea></label>'+
     '<label for="e-hint">Visuel ou montage souhaité (photo, rushs, texte à l\'écran…)<input id="e-hint" value="'+esc(p.photoHint||"")+'"></label>'+
-    (safeUrl(p.reelUrl)?'<video controls playsinline src="'+esc(safeUrl(p.reelUrl))+'" style="width:100%;max-height:420px;border-radius:10px;background:#000"></video>':"")+
     (isNew?"":'<label for="e-fb">Demande d\'amélioration pour Claude<textarea id="e-fb" style="min-height:70px" placeholder="Ex. : plus court, mettre la Tartuffo en avant, autre photo…">'+esc(p.status==="a_retravailler"?p.feedback||"":"")+'</textarea></label>')+
     '<div class="row"><button class="primary" data-act="saveedit" data-id="'+esc(isNew?"":p.id)+'">Enregistrer</button>'+(isNew?"":'<button data-act="sendrework" data-id="'+esc(p.id)+'">Envoyer en retouche</button><div class="spacer"></div><button class="ghost" data-act="del" data-id="'+esc(p.id)+'">Supprimer</button>')+'</div>'+
     (Array.isArray(p.history)&&p.history.length?'<details><summary class="note">Historique</summary><ul class="note">'+p.history.slice().reverse().map(function(h){return '<li>'+esc(String(h.at||"").slice(0,16).replace("T"," "))+' · '+(h.by==="claude"?"Claude":"moi")+' · '+esc(h.action)+(h.text?" — "+esc(h.text):"")+'</li>';}).join("")+'</ul></details>':"")+
@@ -1340,8 +1359,10 @@ document.addEventListener("click",function(ev){
   if(a.indexOf("stu")===0){studioClick(a,t);return;}
   if(a==="qsend"){var q=qById(id);if(q)sendQuestion(t,q);return;}
   if(a==="qskip"){save("questions",id,{status:"ignore",skippedAt:new Date().toISOString()}).then(function(){toast("Question écartée");}).catch(err);return;}
-  if(a==="zoom"){var src=safeUrl(t.getAttribute("data-src"));if(src){var z=document.createElement("div");z.className="lightbox";z.setAttribute("data-act","unzoom");z.innerHTML='<img alt="Visuel en grand" src="'+esc(src)+'"><span>Toucher pour fermer</span>';document.body.appendChild(z);}return;}
-  if(a==="unzoom"){t.remove();return;}
+  if(a==="zoom"){var src=safeUrl(t.getAttribute("data-src"));if(src){var zp=byId(t.getAttribute("data-id")||"");var all=zp?previewOf(zp).urls:[];if(all.indexOf(src)<0)all=[src];var zi=all.indexOf(src);var z=document.createElement("div");z.className="lightbox";z.setAttribute("data-act","unzoom");
+    z.innerHTML='<div class="lbgal">'+all.map(function(u,i){return '<figure><img alt="Image '+(i+1)+' en grand" src="'+esc(u)+'">'+(all.length>1?'<figcaption>'+(i+1)+' / '+all.length+'</figcaption>':'')+'</figure>';}).join("")+'</div><span>'+(all.length>1?"Fais glisser pour voir les autres · ":"")+'Toucher pour fermer</span>';
+    document.body.appendChild(z);var g=z.querySelector(".lbgal");if(g&&zi>0)g.scrollLeft=g.clientWidth*zi;}return;}
+  if(a==="unzoom"){if(ev.target.closest&&ev.target.closest(".lbgal img")&&t.querySelectorAll(".lbgal figure").length>1)return;t.remove();return;}
   if(a==="closebg"){if(ev.target===t)closeSheet();return;}
   if(a==="close"){closeSheet();return;}
   if(a==="month"){state.month=addMonths(state.month,+t.getAttribute("data-d"));render();return;}

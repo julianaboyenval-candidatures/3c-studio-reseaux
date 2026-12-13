@@ -198,6 +198,8 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .pwrap{display:grid;gap:4px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pghost{position:fixed;z-index:999;pointer-events:none;opacity:.9;transform:rotate(2deg);box-shadow:0 12px 30px rgba(0,0,0,.25);border-radius:14px}.pwrap img{-webkit-user-drag:none;pointer-events:none}.pwrap.dragging{opacity:.4}.pcol.dropon{outline:2px dashed var(--accent);outline-offset:-4px}
 .pmove{font-size:12px;padding:5px 10px;border-radius:999px;justify-self:start}.pmove.go{background:var(--ok);border-color:var(--ok);color:#fff}
 .pcard.nl{grid-template-columns:minmax(0,1fr);padding:10px 12px}.pcard.nl small{display:block;margin-top:4px;line-height:1.4}
+.nlgen table{width:100%;border-collapse:collapse}.nlgen td{padding:6px 4px;vertical-align:top}.nlgen td:nth-child(2){width:36%}.nlgen input,.nlgen textarea{width:100%;box-sizing:border-box}.nlgen textarea{min-height:38px;font-size:13px}.nlgen .st{font-size:12px;white-space:nowrap}
+.nlprev{width:100%;height:70vh;border:1px solid var(--line,#e5ddd2);border-radius:12px;background:#F0EAE0}.nlprev.edit{outline:3px solid var(--accent)}.nlwarn{background:#FFF6C2;color:#5a4a00;padding:8px 10px;border-radius:10px;font-size:13px}
 .nlsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .nlsteps li{font-size:12px;padding:8px;border-radius:10px;background:var(--bg2);color:var(--muted);display:grid;gap:2px}
 .nlsteps li.ok{background:var(--ok-soft);color:var(--ok)}.nlsteps li.cur{background:var(--accent-soft);color:var(--accent);font-weight:700}
@@ -835,6 +837,7 @@ function addTask(){var ti=val("t-new").trim();if(!ti){toast("Écris la tâche");
 
 /* ---------- Newsletters (toutes les 2 semaines) ---------- */
 function nlById(id){return (state.newsletters||[]).filter(function(x){return x.id===id;})[0];}
+var NL_LINKS=[["ateliers","Trouver mon atelier"],["ubereats","Uber Eats"],["avis","Laisser un avis Google"],["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["linkedin","LinkedIn"],["reseaux","Tous nos réseaux"]];
 function nlCfg(){return Object.assign({every:14,account:"zp",tool:"",start:""},state.nlcfg||{});}
 function viewNewsletters(){
   var c=nlCfg(); var t=ymd(new Date());
@@ -846,15 +849,20 @@ function viewNewsletters(){
     '<label for="nl-every">Rythme<select id="nl-every">'+[[7,"Chaque semaine"],[14,"Toutes les 2 semaines"],[28,"Toutes les 4 semaines"]].map(function(o){return '<option value="'+o[0]+'"'+(+c.every===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
     '<label for="nl-tool" style="flex:1;min-width:160px">Outil d\'envoi<input id="nl-tool" value="'+esc(c.tool||"")+'" placeholder="Ex. : Brevo, Mailchimp…"></label>'+
     '<button class="primary" data-act="nlcfg">Enregistrer et préparer les 3 prochaines</button></div>'+
+    '<details style="margin:10px 0"><summary><b>🔗 Liens des newsletters</b> <span class="note">(utilisés par Claude pour les boutons et le pied de page)</span></summary><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px">'+NL_LINKS.map(function(k){return '<label for="nll-'+k[0]+'" style="flex:1;min-width:220px">'+k[1]+'<input id="nll-'+k[0]+'" value="'+esc((c.links||{})[k[0]]||"")+'" placeholder="https://…"></label>';}).join("")+'</div><button style="margin-top:8px" data-act="nllinks">Enregistrer les liens</button></details>'+
     '<p class="note">Étapes et échéances : idées J-10 · rédaction J-7 · validation J-5 · programmation J-2. Elles apparaissent aussi dans ta To-do.</p></section>';
   var cols=NL_STEPS.map(function(s){var items=l.filter(function(n){return (n.status||"idees")===s[0]&&!(s[0]==="programmee"&&n.sendDate<addDays(t,-21));});
     var when=function(n){return n.sendDate?"Envoi "+esc(frDate(n.sendDate))+(n.endDate?" → "+esc(dShort(n.endDate)):""):"💭 Idée en réserve · date à fixer";};
     return '<section class="pcol"><h3>'+s[1]+' <span class="note">'+items.length+'</span></h3>'+items.map(function(n){var due=s[2]&&n.sendDate?addDays(n.sendDate,-s[2]):"";var late=due&&due<t&&s[0]!=="programmee";
       return '<button class="pcard nl" data-act="nlopen" data-nl="'+esc(n.id)+'"><span><b>'+esc(n.subject||"Newsletter du "+dShort(n.sendDate))+'</b><small>'+(n.account&&ACC[n.account]?'<span class="dot '+esc(n.account)+'"></span> ':'<span class="dot c3"></span> ')+when(n)+(s[0]==="programmee"?(n.sendDate<=t?" · envoyée":""):(due?' · <span class="due'+(late?" late":"")+'">à faire avant le '+esc(dShort(due))+'</span>':""))+(n.validationSentAt&&s[0]==="validation"?" · ⏳ en attente du retour":"")+'</small></span></button>';}).join("")+'</section>';}).join("");
   var empty=!l.length?'<div class="empty"><strong>Aucune newsletter prévue</strong><span>Indique la date du prochain envoi ci-dessus et clique sur « Préparer » : les 3 prochaines sont créées, toutes les 2 semaines.</span></div>':"";
+  var up=l.filter(function(n){return n.sendDate&&n.sendDate>=t&&n.status!=="programmee";});
+  var gst=function(n){return n.genStatus==="a_generer"?'⏳ Claude prépare':n.genStatus==="a_corriger"?'⏳ correction demandée':n.html?'✅ HTML prêt':'—';};
+  var row=function(n,k){return '<tr data-nlrow="'+esc(n?n.id:"")+'"><td style="width:150px"><input type="date" id="g-d'+k+'" value="'+esc(n?n.sendDate:"")+'" aria-label="Date d\'envoi"></td><td><input id="g-s'+k+'" value="'+esc(n?n.subject||"":"")+'" placeholder="Sujet" aria-label="Sujet"></td><td><textarea id="g-b'+k+'" placeholder="Infos utiles (horaires, pizzas, jeu, lien…)" aria-label="Infos">'+esc(n?n.brief||"":"")+'</textarea></td><td class="st">'+(n?(n.html?'<button class="ghost" data-act="nlopen" data-nl="'+esc(n.id)+'">'+gst(n)+' · voir</button>':gst(n)):"nouveau")+'</td></tr>';};
+  var gen='<section class="panel nlgen" style="margin-bottom:18px"><div class="row"><h2>✨ Préparer mes newsletters avec Claude</h2></div><p class="note">Donne le sujet et la date de chaque envoi (et les infos que tu connais). Claude écrit chaque newsletter dans ton style Brevo au prochain passage, puis tu ouvres l\'aperçu pour corriger et copier l\'HTML.</p><table><tbody>'+up.map(function(n,k){return row(n,k);}).join("")+row(null,up.length)+row(null,up.length+1)+'</tbody></table><div class="row" style="gap:8px;margin-top:8px"><button class="primary" data-act="nlgen" data-n="'+(up.length+2)+'">✨ Demander à Claude de préparer</button><span class="note">Seuls les envois nouveaux ou modifiés (et ceux sans HTML) sont (re)générés.</span></div></section>';
   var nv=state.nlView||"cal";
   var seg='<div class="atool"><div class="seg" role="group" aria-label="Affichage"><button class="'+(nv==="cal"?"on":"")+'" data-act="nlview" data-v="cal">📅 Calendrier</button><button class="'+(nv==="cols"?"on":"")+'" data-act="nlview" data-v="cols">☰ Étapes</button></div></div>';
-  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">💭 ＋ Idée en réserve</button></div>'+seg+(empty||(nv==="cal"?nlCalendar(l):'<div class="pipe nlpipe">'+cols+'</div>'))+cfg;
+  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">💭 ＋ Idée en réserve</button></div>'+seg+gen+(empty||(nv==="cal"?nlCalendar(l):'<div class="pipe nlpipe">'+cols+'</div>'))+cfg;
 }
 function nlCalendar(l){
   var t=ymd(new Date()); var k=state.nlMonth||t.slice(0,7); var y=+k.slice(0,4),mo=+k.slice(5,7)-1;
@@ -888,12 +896,25 @@ function nlSheet(n){
     '<label for="n-sub">Objet / titre<input id="n-sub" value="'+esc(n.subject||"")+'" placeholder="Ex. : La Moutarde arrive 🍕"></label>'+
     '<label for="n-ideas">💡 Idées'+(n.ideasBy==="claude"?' <span class="note">(proposées par Claude, garde ce qui te plaît)</span>':"")+'<textarea id="n-ideas" style="min-height:90px" placeholder="Nouvelle pizza du moment, événement F&amp;R, jeu concours…">'+esc(n.ideas||"")+'</textarea></label>'+
     '<label for="n-content">✍️ Contenu'+(n.contentBy==="claude"?' <span class="note">(brouillon de Claude)</span>':"")+'<textarea id="n-content" style="min-height:160px">'+esc(n.content||"")+'</textarea></label>'+
-    '<label for="n-notes">Notes<textarea id="n-notes" style="min-height:60px">'+esc(n.notes||"")+'</textarea></label>'+
+    '<label for="n-notes">Notes<textarea id="n-notes" style="min-height:60px">'+esc(n.notes||"")+'</textarea></label>'+nlPreview(n)+
     '<div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="nlsave" data-nl="'+esc(n.id)+'">Enregistrer</button>'+act+'</div>'+
     '<div class="row" style="gap:8px;margin-top:8px">'+(i>0?'<button class="ghost" data-act="nlnext" data-nl="'+esc(n.id)+'" data-to="'+NL_STEPS[i-1][0]+'">← Étape précédente</button>':"")+'<button class="ghost" data-act="nldel" data-nl="'+esc(n.id)+'">Supprimer</button></div></div></div>';
-  el.hidden=false;
+  el.hidden=false; nlFill(n);
 }
-function nlFields(){return {sendDate:val("n-date"),account:val("n-acc"),subject:val("n-sub").trim(),ideas:val("n-ideas"),content:val("n-content"),notes:val("n-notes"),updatedAt:new Date().toISOString()};}
+function nlPreview(n){
+  var h='<h3 style="margin:14px 0 6px">👀 Newsletter HTML (Brevo)</h3><label for="n-brief">Infos pour Claude<textarea id="n-brief" style="min-height:60px" placeholder="Horaires, pizzas à mettre en avant, jeu, liens…">'+esc(n.brief||"")+'</textarea></label>';
+  if(n.genStatus==="a_generer"||n.genStatus==="a_corriger")h+='<p class="note">⏳ '+(n.genStatus==="a_corriger"?"Correction demandée":"Demandé")+' : Claude prépare l\'HTML au prochain passage.</p>';
+  if(!n.html)return h+'<button data-act="nlask" data-nl="'+esc(n.id)+'">✨ Demander l\'HTML à Claude</button>';
+  var warn=(n.html.match(/background:#FFE45C/g)||[]).length; var nolink=(n.html.match(/href="#"/g)||[]).length;
+  return h+(warn?'<p class="nlwarn">⚠️ '+warn+' info'+(warn>1?"s":"")+' à confirmer, surlignée'+(warn>1?"s":"")+' en jaune. Corrige-les avant de copier.</p>':"")+(nolink?'<p class="nlwarn">🔗 '+nolink+' lien'+(nolink>1?"s":"")+' vide'+(nolink>1?"s":"")+' (boutons) : renseigne tes liens dans « Liens des newsletters » en bas de la page, puis demande la correction, ou mets-les dans Brevo.</p>':"")+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><button data-act="nledit" data-nl="'+esc(n.id)+'" id="nl-editbtn">✏️ Modifier le texte</button><button class="primary" data-act="nlhsave" data-nl="'+esc(n.id)+'" id="nl-hsave" hidden>💾 Enregistrer mes modifs</button><button data-act="nlcopy" data-nl="'+esc(n.id)+'">📋 Copier l\'HTML</button><button class="ghost" data-act="nldl" data-nl="'+esc(n.id)+'">⬇️ Télécharger</button></div>'+
+    '<iframe class="nlprev" id="nl-prev" sandbox="allow-same-origin" title="Aperçu de la newsletter"></iframe>'+
+    '<p class="note">'+(n.htmlBy==="juliana"?"Modifiée par toi":"Préparée par Claude")+(n.htmlAt?" le "+esc(frDate(String(n.htmlAt).slice(0,10))):"")+'. Clique sur « Modifier le texte » puis directement dans l\'aperçu pour changer un mot, une date, un horaire.</p>'+
+    '<label for="n-fix">Quelque chose ne va pas ? Dis-le à Claude<textarea id="n-fix" style="min-height:50px" placeholder="Ex. : le 31 on ferme à 21h, enlève le bloc Uber Eats…">'+esc(n.genStatus==="a_corriger"?n.fixNote||"":"")+'</textarea></label><button data-act="nlfix" data-nl="'+esc(n.id)+'">🔁 Demander la correction</button>';
+}
+function nlFill(n){var f=document.getElementById("nl-prev");if(f&&n&&n.html)f.srcdoc=n.html;}
+function nlCurHtml(){var f=document.getElementById("nl-prev");var d=f&&f.contentDocument;if(!d||!d.documentElement)return "";return "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n"+d.documentElement.outerHTML;}
+function nlFields(){return {sendDate:val("n-date"),account:val("n-acc"),subject:val("n-sub").trim(),ideas:val("n-ideas"),content:val("n-content"),notes:val("n-notes"),brief:val("n-brief"),updatedAt:new Date().toISOString()};}
 
 /* ---------- pizzas du moment (Ze Pizza) ---------- */
 var MOIS_MIN=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
@@ -1411,8 +1432,28 @@ document.addEventListener("click",function(ev){
     state.db.collection("newsletters").doc(t.getAttribute("data-nl")).delete().then(function(){closeSheet();toast("Newsletter supprimée");}).catch(err);return;}
   if(a==="nlnew"){var nid2="nl-idee-"+Date.now().toString(36);
     setDoc("newsletters",nid2,{sendDate:"",account:nlCfg().account,status:"idees",createdAt:new Date().toISOString()}).then(function(){setTimeout(function(){var n3=nlById(nid2);if(n3)nlSheet(n3);},300);}).catch(err);return;}
+  if(a==="nlgen"){var N=+t.getAttribute("data-n"),jobs=[],cnt=0,now=new Date().toISOString();
+    for(var g=0;g<N;g++){var tr=document.getElementById("g-d"+g);if(!tr)continue;var rid=tr.closest("tr").getAttribute("data-nlrow");var gd=val("g-d"+g),gs=val("g-s"+g).trim(),gb=val("g-b"+g).trim();
+      if(!rid){if(!gd||!gs)continue;var nid="nl-"+gd;if(nlById(nid)){toast("Il y a déjà une newsletter le "+dShort(gd));return;}cnt++;
+        jobs.push(setDoc("newsletters",nid,{sendDate:gd,account:nlCfg().account,status:"redaction",subject:gs,ideas:gs,brief:gb,genStatus:"a_generer",genAskedAt:now,createdAt:now}));continue;}
+      var on=nlById(rid);if(!on)continue;var ch=gs!==(on.subject||"")||gb!==(on.brief||"")||gd!==(on.sendDate||"");
+      if(ch||(!on.html&&on.genStatus!=="a_generer")){if(!gs){toast("Il manque le sujet d'un envoi");return;}cnt++;jobs.push(save("newsletters",rid,{sendDate:gd,subject:gs,brief:gb,genStatus:"a_generer",genAskedAt:now,updatedAt:now}));}}
+    if(!cnt){toast("Rien de nouveau à préparer");return;}
+    Promise.all(jobs).then(function(){toast(cnt+" newsletter"+(cnt>1?"s":"")+" demandée"+(cnt>1?"s":"")+" à Claude");}).catch(err);return;}
+  if(a==="nlask"){save("newsletters",t.getAttribute("data-nl"),Object.assign(nlFields(),{genStatus:"a_generer",genAskedAt:new Date().toISOString()})).then(function(){closeSheet();toast("Demandé à Claude (prochain passage)");}).catch(err);return;}
+  if(a==="nlfix"){var fx=val("n-fix").trim();if(!fx){toast("Écris ce qu'il faut corriger");return;}
+    save("newsletters",t.getAttribute("data-nl"),Object.assign(nlFields(),{genStatus:"a_corriger",fixNote:fx,genAskedAt:new Date().toISOString()})).then(function(){closeSheet();toast("Correction demandée à Claude");}).catch(err);return;}
+  if(a==="nledit"){var fr=document.getElementById("nl-prev");var dd=fr&&fr.contentDocument;if(!dd)return;var on2=dd.designMode!=="on";dd.designMode=on2?"on":"off";fr.classList.toggle("edit",on2);
+    t.textContent=on2?"👁️ Arrêter de modifier":"✏️ Modifier le texte";document.getElementById("nl-hsave").hidden=false;if(on2)toast("Clique dans l'aperçu pour modifier le texte");return;}
+  if(a==="nlhsave"){var hh=nlCurHtml();if(!hh)return;save("newsletters",t.getAttribute("data-nl"),{html:hh,htmlBy:"juliana",htmlAt:new Date().toISOString()}).then(function(){toast("Modifications enregistrées");}).catch(err);return;}
+  if(a==="nlcopy"){var n5=nlById(t.getAttribute("data-nl"));var fr2=document.getElementById("nl-prev");var hc=(fr2&&fr2.contentDocument&&fr2.contentDocument.designMode==="on")?nlCurHtml():(n5&&n5.html)||"";
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(hc).then(function(){toast("HTML copié : colle-le dans Brevo (éditeur « Coder votre propre HTML »)");},function(){toast("Copie impossible, utilise Télécharger");});else toast("Copie impossible, utilise Télécharger");return;}
+  if(a==="nldl"){var n6=nlById(t.getAttribute("data-nl"));var fr3=document.getElementById("nl-prev");var hd=(fr3&&fr3.contentDocument&&fr3.contentDocument.designMode==="on")?nlCurHtml():(n6&&n6.html)||"";
+    var bl=new Blob([hd],{type:"text/html"});var aa=document.createElement("a");aa.href=URL.createObjectURL(bl);aa.download="newsletter-ze-pizza-"+((n6&&n6.sendDate)||"brouillon")+".html";document.body.appendChild(aa);aa.click();setTimeout(function(){URL.revokeObjectURL(aa.href);aa.remove();},500);return;}
+  if(a==="nllinks"){var lk={};NL_LINKS.forEach(function(k){var v=val("nll-"+k[0]).trim();if(v&&!/^https:\/\//.test(v))v="";lk[k[0]]=v;});
+    setDoc("meta","newsletter",Object.assign({},state.nlcfg||{},{links:lk,updatedAt:new Date().toISOString()})).then(function(){toast("Liens enregistrés (seuls les liens en https:// sont gardés)");}).catch(err);return;}
   if(a==="nlcfg"){var st=val("nl-start");if(!st){toast("Indique la date du prochain envoi");return;}
-    var cf={start:st,account:val("nl-acc"),every:+val("nl-every")||14,tool:val("nl-tool").trim(),updatedAt:new Date().toISOString()};
+    var cf=Object.assign({},state.nlcfg||{},{start:st,account:val("nl-acc"),every:+val("nl-every")||14,tool:val("nl-tool").trim(),updatedAt:new Date().toISOString()});
     var have={};(state.newsletters||[]).forEach(function(n){have[n.sendDate]=1;});var jobs=[setDoc("meta","newsletter",cf)];
     for(var k=0;k<3;k++){var dd=addDays(st,k*cf.every);if(!have[dd])jobs.push(setDoc("newsletters","nl-"+dd,{sendDate:dd,account:cf.account,status:"idees",createdAt:new Date().toISOString()}));}
     Promise.all(jobs).then(function(){toast("Rythme enregistré, prochaines newsletters préparées");}).catch(err);return;}

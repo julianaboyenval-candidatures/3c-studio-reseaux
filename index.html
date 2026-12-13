@@ -81,7 +81,8 @@ button:hover{border-color:var(--muted)}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow)}
 button.primary:hover{box-shadow:var(--shadow-lg)}
-button.ok{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:var(--shadow)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+button.ok,a.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;box-shadow:var(--shadow)}
 button.ghost{border-color:transparent;background:transparent}
 button:disabled{opacity:.5;cursor:default}
 input,textarea,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px;width:100%}
@@ -538,7 +539,7 @@ function render(){
   if(r==="studio"){studioRender();return;}
   STU.mounted=false; stopPreview();
   var html="";
-  if(r==="calendrier")html=heroHtml()+todayTasksPanel()+agendaPanel()+questionsPanel()+viewCal();
+  if(r==="calendrier")html=heroHtml()+reelsPanel()+todayTasksPanel()+agendaPanel()+questionsPanel()+viewCal();
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
@@ -647,6 +648,13 @@ function emptyMonth(k){
 }
 
 function priceMissing(p){if(!p||!p.pizzaId)return null;var z=(state.pizzas||[]).filter(function(x){return x.id===p.pizzaId;})[0];return z&&!String(z.price||"").trim()?z:null;}
+function reelDl(p){var u=safeUrl(p.reelUrl);return u?u+(u.indexOf("?")<0?"?":"&")+"download="+encodeURIComponent((p.id||"reel")+".mp4"):"";}
+function reelBtns(p){var d=reelDl(p);return (d?'<a class="btn ok" href="'+esc(d)+'" download>⬇️ Télécharger la vidéo</a>':"")+'<button data-act="copycap" data-id="'+esc(p.id)+'">📋 Copier la légende</button><button data-act="publie" data-id="'+esc(p.id)+'">✓ Je l\'ai posté</button>';}
+function reelsPanel(){var lim=ymd(new Date(Date.now()+3*864e5));
+  var l=(state.posts||[]).filter(function(p){return p.format==="Reel"&&p.status==="pret"&&p.date&&p.date<=lim&&accOk(p.account)&&!p.example;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
+  if(!l.length)return "";
+  return '<section class="panel" style="margin-bottom:16px"><h3>🎬 Reels à poster toi-même</h3><p class="note">Télécharge la vidéo, ouvre Instagram, ajoute un son puis colle la légende. Ensuite, appuie sur « Je l\'ai posté ».</p>'+
+    l.map(function(p){return '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span class="dot '+esc(p.account)+'"></span><b>'+esc(p.theme||"Reel")+'</b><span class="note">'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><div class="spacer"></div>'+reelBtns(p)+'</div>';}).join("")+'</section>';}
 function cardActions(p){
   var b=function(act,label,cls){return '<button'+(cls?' class="'+cls+'"':"")+' data-act="'+act+'" data-id="'+esc(p.id)+'">'+label+'</button>';};
   var s=p.status;
@@ -657,6 +665,7 @@ function cardActions(p){
   if(s==="valide")return b("devalider","Annuler la validation")+b("open","Modifier");
   if(s==="visuel_pret")return b("review",p.format==="Reel"?"▶︎ Revoir et commenter":"🔍 Revoir et commenter","ok")+b("vok",p.format==="Reel"?"Valider le montage":"Valider le visuel")+b("open","Modifier");
   if(s==="visuel_a_retoucher")return '<span class="note">Claude retouche au prochain passage</span>'+b("open","Modifier");
+  if(s==="pret"&&p.format==="Reel")return '<span class="note">📲 À poster toi-même sur Insta le '+esc(frDate(p.date))+(p.time?" vers "+esc(p.time):"")+' (pour ajouter un son Insta)</span>'+reelBtns(p)+b("devalider2","Retenir")+b("open","Modifier");
   if(s==="pret")return '<span class="note">🚀 Part tout seul le '+esc(frDate(p.date))+(p.time?" à "+esc(p.time):"")+'</span>'+b("devalider2","Retenir")+b("open","Modifier");
   if(s==="erreur")return '<div class="fb" style="background:var(--bad-soft);width:100%"><b>Publication impossible :</b> '+esc(p.error||"")+'</div>'+b("retry","Réessayer","ok")+b("open","Modifier")+b("publie","Je l\'ai publié à la main");
   return b("open","Voir");
@@ -1390,6 +1399,7 @@ document.addEventListener("click",function(ev){
   if(a==="vok"&&p){save("posts",p.id,{status:"pret",feedback:"",history:hist(p,"visuel validé")}).then(function(){toast("Prêt à publier");}).catch(err);return;}
   if(a==="retry"&&p){save("posts",p.id,{status:"pret",error:"",history:hist(p,"réessayer")}).then(function(){toast("Relancé : publication au prochain passage (15 min)");}).catch(err);return;}
   if(a==="devalider2"&&p){save("posts",p.id,{status:"visuel_pret",history:hist(p,"retenu avant publication")}).then(function(){toast("Retenu : il ne partira pas");}).catch(err);return;}
+  if(a==="copycap"&&p){var c=p.caption||"";(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(c):Promise.reject()).then(function(){toast("Légende copiée");}).catch(function(){window.prompt("Copie la légende :",c);});return;}
   if(a==="publie"&&p){save("posts",p.id,{status:"publie",publishedAt:new Date().toISOString(),history:hist(p,"publié")}).then(function(){toast("Marqué publié");}).catch(err);return;}
   if(a==="allok"){var l0=visible(monthPosts(state.month)).filter(function(x){return x.status==="propose";});var l=l0.filter(function(x){return !priceMissing(x);});var skip=l0.length-l.length;
     Promise.all(l.map(function(x){return save("posts",x.id,{status:"valide",history:hist(x,"valide")});})).then(function(){setMonthStatus(state.month);toast(l.length+" publications validées"+(skip?" · "+skip+" en attente du prix":""));}).catch(err);return;}

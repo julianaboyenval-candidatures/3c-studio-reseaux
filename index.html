@@ -191,6 +191,10 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .mbody{display:grid;gap:3px;min-width:0}.mbody b{display:flex;gap:6px;align-items:center}.mbody small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crf{font-family:inherit;line-height:1.5}
 .dot.c3{background:linear-gradient(135deg,#e8833a,#c4532f)}
+.nlcal .day{min-height:96px;display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden}.nlcal .day>*{max-width:100%;width:auto}
+.nlchip{all:unset;cursor:pointer;display:block;font-size:12px;font-weight:600;line-height:1.3;padding:5px 7px;border-radius:8px;margin-top:4px;background:var(--accent-soft);color:var(--accent);min-width:0}.nlchip .s{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nlchip small{display:block;font-weight:400;opacity:.85}.nlchip.nl-sent{background:var(--bg2);color:var(--muted)}.nlchip.nl-prog{background:var(--ok-soft);color:var(--ok)}
+.nldl{all:unset;cursor:pointer;display:block;font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nldl.late{color:var(--bad);font-weight:600}.nldl.pz{cursor:default;color:var(--warn)}
 .pcard.nl{grid-template-columns:minmax(0,1fr);padding:10px 12px}.pcard.nl small{display:block;margin-top:4px;line-height:1.4}
 .nlsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .nlsteps li{font-size:12px;padding:8px;border-radius:10px;background:var(--bg2);color:var(--muted);display:grid;gap:2px}
@@ -604,9 +608,12 @@ function emptyMonth(k){
   return '<div class="empty"><strong>Pas encore de proposition pour '+esc(monthLabel(k))+'</strong><span>Claude prépare le calendrier vers le '+esc(s.proposeDay)+' '+esc(MONTHS[+pp[1]-1])+', à partir des mails de Nathalie et des photos du Drive.</span><span>Tu peux aussi ajouter une publication à la main.</span><button data-act="new">＋ Ajouter une publication</button></div>';
 }
 
+function priceMissing(p){if(!p||!p.pizzaId)return null;var z=(state.pizzas||[]).filter(function(x){return x.id===p.pizzaId;})[0];return z&&!String(z.price||"").trim()?z:null;}
 function cardActions(p){
   var b=function(act,label,cls){return '<button'+(cls?' class="'+cls+'"':"")+' data-act="'+act+'" data-id="'+esc(p.id)+'">'+label+'</button>';};
   var s=p.status;
+  if((s==="propose"||s==="a_retravailler")&&priceMissing(p))
+    return '<button disabled title="Le prix de la pizza manque">⏳ Prix manquant</button>'+b("rework","À retravailler")+b("open","Modifier")+b("refuser","Refuser","ghost");
   if(s==="propose"||s==="a_retravailler"||s==="refuse")
     return b("valider","Valider","ok")+b("rework","À retravailler")+b("open","Modifier")+(s!=="refuse"?b("refuser","Refuser","ghost"):"");
   if(s==="valide")return b("devalider","Annuler la validation")+b("open","Modifier");
@@ -623,6 +630,8 @@ function card(p){
   var last=Array.isArray(p.history)&&p.history.length?p.history[p.history.length-1]:null;
   var rework=last&&last.by==="claude"&&last.action==="retravaille"?'<div class="fb" style="background:var(--accent-soft)"><b>Version retravaillée</b> '+esc(last.text||"")+'</div>':"";
   var dispo=p.template==="dispo"?'<div class="note">📅 Disponibilités '+esc(p.dispoMonth||"")+' : '+(Array.isArray(p.dispoDates)&&p.dispoDates.length?p.dispoDates.map(esc).join(", "):"calculées depuis l\'agenda des prestas")+'</div>':"";
+  var pz=(p.status==="propose"||p.status==="a_retravailler")?priceMissing(p):null;
+  var pmiss=pz?'<div class="fb" style="background:var(--warn-soft)"><b>⏳ Prix de la '+esc(pz.name)+' en attente.</b> Validation possible dès qu\'il est renseigné dans <a href="#pizzas">Pizzas du moment</a> ; Claude l\'ajoutera alors dans le texte.</div>':"";
   var rush=Array.isArray(p.rushNames)&&p.rushNames.length?'<div class="note">🎬 Rushs : '+p.rushNames.map(esc).join(", ")+'</div>':"";
   var pv=previewOf(p);
   var tag=reel?"":(pv.kind==="photo"?'<span class="pvtag">📷 Photo prévue · le texte sera ajouté</span>':(pv.kind==="visuel"&&p.status==="propose"?'<span class="pvtag">👀 Aperçu du visuel</span>':""));
@@ -634,7 +643,7 @@ function card(p){
     '<span class="acc '+esc(p.account)+'">'+esc(ACC[p.account]?ACC[p.account].name:p.account)+'</span>'+(p.example?'<span class="ex">Exemple</span>':"")+'</div>'+strip+
     '<div class="body"><div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Sans titre")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(ST[p.status]||p.status)+'</span></div>'+
     '<div class="meta"><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span>'+(p.source?'<span>Source : '+esc(p.source)+'</span>':"")+'</div>'+
-    '<div class="cap">'+esc(p.caption||"")+'</div>'+(p.why?'<div class="why">'+esc(p.why)+'</div>':"")+dispo+rush+team+fb+rework+'</div>'+
+    '<div class="cap">'+esc(p.caption||"")+'</div>'+(p.why?'<div class="why">'+esc(p.why)+'</div>':"")+dispo+rush+pmiss+team+fb+rework+'</div>'+
     '<div class="acts">'+cardActions(p)+'</div></article>';
 }
 
@@ -828,7 +837,24 @@ function viewNewsletters(){
     return '<section class="pcol"><h3>'+s[1]+' <span class="note">'+items.length+'</span></h3>'+items.map(function(n){var due=s[2]&&n.sendDate?addDays(n.sendDate,-s[2]):"";var late=due&&due<t&&s[0]!=="programmee";
       return '<button class="pcard nl" data-act="nlopen" data-nl="'+esc(n.id)+'"><span><b>'+esc(n.subject||"Newsletter du "+dShort(n.sendDate))+'</b><small>'+(n.account&&ACC[n.account]?'<span class="dot '+esc(n.account)+'"></span> ':'<span class="dot c3"></span> ')+when(n)+(s[0]==="programmee"?(n.sendDate<=t?" · envoyée":""):(due?' · <span class="due'+(late?" late":"")+'">à faire avant le '+esc(dShort(due))+'</span>':""))+(n.validationSentAt&&s[0]==="validation"?" · ⏳ en attente du retour":"")+'</small></span></button>';}).join("")+'</section>';}).join("");
   var empty=!l.length?'<div class="empty"><strong>Aucune newsletter prévue</strong><span>Indique la date du prochain envoi ci-dessus et clique sur « Préparer » : les 3 prochaines sont créées, toutes les 2 semaines.</span></div>':"";
-  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">💭 ＋ Idée en réserve</button></div>'+cfg+(empty||'<div class="pipe nlpipe">'+cols+'</div>');
+  var nv=state.nlView||"cal";
+  var seg='<div class="atool"><div class="seg" role="group" aria-label="Affichage"><button class="'+(nv==="cal"?"on":"")+'" data-act="nlview" data-v="cal">📅 Calendrier</button><button class="'+(nv==="cols"?"on":"")+'" data-act="nlview" data-v="cols">☰ Étapes</button></div></div>';
+  return '<div class="row"><h1>Newsletters</h1><div class="spacer"></div><button data-act="nlnew">💭 ＋ Idée en réserve</button></div>'+seg+(empty||(nv==="cal"?nlCalendar(l):'<div class="pipe nlpipe">'+cols+'</div>'))+cfg;
+}
+function nlCalendar(l){
+  var t=ymd(new Date()); var k=state.nlMonth||t.slice(0,7); var y=+k.slice(0,4),mo=+k.slice(5,7)-1;
+  var first=new Date(y,mo,1); var start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
+  var ev={}; var add=function(d,h){(ev[d]=ev[d]||[]).push(h);};
+  l.forEach(function(n){if(!n.sendDate)return;var i=n.status==="programmee"?4:nlStep(n.status);var sent=n.status==="programmee"&&n.sendDate<=t;
+    add(n.sendDate,'<button class="nlchip '+(sent?"nl-sent":n.status==="programmee"?"nl-prog":"nl-todo")+'" data-act="nlopen" data-nl="'+esc(n.id)+'" title="'+esc(n.subject||"")+'"><span class="s">📰 '+esc(n.subject||"Newsletter")+'</span><small>'+(sent?"envoyée":n.status==="programmee"?"programmée ✓":esc(NL_STEPS[i][1]))+'</small></button>');
+    if(n.status!=="programmee")NL_STEPS.slice(0,4).forEach(function(st,k2){if(k2<i)return;var d=addDays(n.sendDate,-st[2]);
+      add(d,'<button class="nldl'+(d<t?" late":"")+'" data-act="nlopen" data-nl="'+esc(n.id)+'" title="'+esc(st[1]+" — "+(n.subject||""))+'">'+esc(st[1].split(" ")[0])+' '+esc(st[1].replace(/^\S+\s/,""))+'</button>');});});
+  (state.pizzas||[]).forEach(function(z){if(z.from)add(z.from,'<span class="nldl pz">🍕 Sortie '+esc(z.name)+'</span>');if(z.to)add(z.to,'<span class="nldl pz">🍕 Fin '+esc(z.name)+'</span>');});
+  var g='<div class="monthbar"><button class="ghost" data-act="nlmonth" data-d="-1" aria-label="Mois précédent">←</button><h2 style="margin:0">'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h2><button class="ghost" data-act="nlmonth" data-d="1" aria-label="Mois suivant">→</button>'+(k!==t.slice(0,7)?'<button class="ghost" data-act="nlmonth" data-d="0">Aujourd\'hui</button>':"")+'</div>';
+  g+='<div class="cal nlcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
+  for(var i=0;i<42;i++){var d=new Date(start);d.setDate(start.getDate()+i);if(i===35&&d.getMonth()!==mo)break;var key=ymd(d),out=d.getMonth()!==mo;
+    g+='<div class="day'+(out?" out":"")+(key===t?" today":"")+'"><div class="n"><b>'+d.getDate()+'</b></div>'+(ev[key]||[]).join("")+'</div>';}
+  return g+'</div><p class="note" style="margin:8px 0 18px">📰 = date d\'envoi · les petites étiquettes = échéances des étapes (en rouge si en retard) · 🍕 = pizzas du moment, pour caler les sujets.</p>';
 }
 function nlSheet(n){
   var el=document.getElementById("sheet"); var i=nlStep(n.status); var c=nlCfg();
@@ -1284,6 +1310,7 @@ document.addEventListener("click",function(ev){
   if(a==="filter"){var acc=t.getAttribute("data-acc");state.filter[acc]=state.filter[acc]===false;render();return;}
   if(a==="open"&&p){openSheet(p);return;}
   if(a==="new"){openSheet(null);return;}
+  if(a==="valider"&&p&&priceMissing(p)){toast("Le prix de la "+priceMissing(p).name+" manque encore");return;}
   if(a==="valider"&&p){save("posts",p.id,{status:"valide",feedback:"",history:hist(p,"valide")}).then(function(){setMonthStatus(p.month||p.date.slice(0,7));toast("Validé");}).catch(err);return;}
   if(a==="devalider"&&p){save("posts",p.id,{status:"propose",history:hist(p,"remis à valider")}).catch(err);return;}
   if(a==="refuser"&&p){save("posts",p.id,{status:"refuse",history:hist(p,"refuse")}).then(function(){setMonthStatus(p.month||p.date.slice(0,7));toast("Refusé");}).catch(err);return;}
@@ -1302,8 +1329,8 @@ document.addEventListener("click",function(ev){
   if(a==="retry"&&p){save("posts",p.id,{status:"pret",error:"",history:hist(p,"réessayer")}).then(function(){toast("Relancé : publication au prochain passage (15 min)");}).catch(err);return;}
   if(a==="devalider2"&&p){save("posts",p.id,{status:"visuel_pret",history:hist(p,"retenu avant publication")}).then(function(){toast("Retenu : il ne partira pas");}).catch(err);return;}
   if(a==="publie"&&p){save("posts",p.id,{status:"publie",publishedAt:new Date().toISOString(),history:hist(p,"publié")}).then(function(){toast("Marqué publié");}).catch(err);return;}
-  if(a==="allok"){var l=visible(monthPosts(state.month)).filter(function(x){return x.status==="propose";});
-    Promise.all(l.map(function(x){return save("posts",x.id,{status:"valide",history:hist(x,"valide")});})).then(function(){setMonthStatus(state.month);toast(l.length+" publications validées");}).catch(err);return;}
+  if(a==="allok"){var l0=visible(monthPosts(state.month)).filter(function(x){return x.status==="propose";});var l=l0.filter(function(x){return !priceMissing(x);});var skip=l0.length-l.length;
+    Promise.all(l.map(function(x){return save("posts",x.id,{status:"valide",history:hist(x,"valide")});})).then(function(){setMonthStatus(state.month);toast(l.length+" publications validées"+(skip?" · "+skip+" en attente du prix":""));}).catch(err);return;}
   if(a==="send"){openSend();return;}
   if(a==="sendnow"){sendNow(t);return;}
   if(a==="markSent"){var mk=state.month;setDoc("months",mk,Object.assign({},state.months[mk]||{},{status:"envoye",sentAt:new Date().toISOString(),mailSubject:subjectOf(mk)})).then(function(){closeSheet();toast("Noté : calendrier envoyé");}).catch(err);return;}
@@ -1357,6 +1384,8 @@ document.addEventListener("click",function(ev){
   if(a==="tdel"){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
     var did=t.getAttribute("data-tk");Promise.all([state.db.collection("tasks").doc(did).delete()].concat(subsOf(did).map(function(x){return state.db.collection("tasks").doc(x.id).delete();}))).then(function(){closeSheet();toast("Tâche supprimée");}).catch(err);return;}
   if(a==="nlopen"){var nn=nlById(t.getAttribute("data-nl"));if(nn){if(route()!=="newsletters")location.hash="#newsletters";nlSheet(nn);}return;}
+  if(a==="nlview"){state.nlView=t.getAttribute("data-v");render();return;}
+  if(a==="nlmonth"){var dd=+t.getAttribute("data-d");var cur=state.nlMonth||ymd(new Date()).slice(0,7);if(!dd){state.nlMonth="";}else{var yy=+cur.slice(0,4),mm=+cur.slice(5,7)-1+dd;var nd=new Date(yy,mm,1);state.nlMonth=ymd(nd).slice(0,7);}render();return;}
   if(a==="nlsave"){save("newsletters",t.getAttribute("data-nl"),nlFields()).then(function(){toast("Newsletter enregistrée");}).catch(err);return;}
   if(a==="nlnext"){var nid=t.getAttribute("data-nl"),to=t.getAttribute("data-to");var nd=Object.assign(nlFields(),{status:to});
     save("newsletters",nid,nd).then(function(){var n2=nlById(nid);closeSheet();toast("Étape : "+NL_STEPS[nlStep(to)][1]);}).catch(err);return;}

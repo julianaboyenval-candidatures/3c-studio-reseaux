@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publication automatique 3C : Ze Pizza et Fourchette & Roulette, Instagram + Facebook (API Graph Meta).
 
-Lancé toutes les 15 min par GitHub Actions. Ne publie QUE les posts au statut « pret »
+Lancé toutes les 15 min par GitHub Actions. Ne publie QUE les posts au statut « pret » (jamais les Reels : postés à la main par Juliana)
 (validés par Juliana) dont l'heure est arrivée (heure de Paris). Rien de créatif ici.
 
 Environnement : AGENCY_BOT_EMAIL, AGENCY_BOT_PASSWORD (base), AGENCY_META_TOKEN (clé Meta de
@@ -147,6 +147,8 @@ def main():
     for pid, p in sorted(posts.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("time") or "")):
         if p.get("status") != "pret" or not p.get("date") or p.get("example"):
             continue
+        if (p.get("format") or "Post") == "Reel":
+            continue  # Reels : Juliana les poste elle-même sur Instagram (sons Insta), jamais en automatique
         try:
             t = datetime.datetime.fromisoformat(f"{p['date']}T{p.get('time') or '12:00'}").replace(tzinfo=PARIS)
         except Exception:

@@ -405,13 +405,14 @@ body.team #nav{display:none}
   .mcal .pchip{padding:2px;justify-content:center;gap:2px;min-width:0;width:100%}
   .mcal .pchip span:not(.st){display:none}.mcal .pchip .st{font-size:10px;margin:0}
   .mcal .pchip img{width:24px;height:24px}
-  .mcal .idea{padding:2px;font-size:0;text-align:center}.mcal .idea::before{content:"💡";font-size:14px}.mcal .idea.nlt::before{content:"📰"}
+  .mcal .idea{padding:2px;font-size:0;text-align:center}.mcal .idea::before{content:"💡";font-size:14px}.mcal .idea.nlt::before{content:"📰"}.mcal .idea.pub::before{content:"📡"}
   .mcal .tplus{width:20px;height:20px;font-size:12px}
 }
 .tform .meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px}.tform .cap{white-space:pre-wrap}
 .tleg{gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .tleg .pill{border:2px solid transparent;cursor:pointer;box-shadow:none}.tleg .pill[aria-pressed="true"]{border-color:currentColor}
 .idea.nlt{border-style:solid;border-color:var(--line);background:var(--bg2)}
+.idea.pub{display:block;border-style:solid;border-color:var(--zp);border-width:0 0 0 3px;background:var(--bg2);text-decoration:none;color:var(--ink);flex:none}.idea.pub.fr{border-color:var(--fr)}
 .tplus{margin-left:auto;border:0;background:var(--bg2);color:var(--accent);border-radius:999px;width:24px;height:24px;padding:0;line-height:1;box-shadow:none;font-weight:700;flex:none}
 .idea{border:1px dashed var(--accent);background:transparent;color:var(--ink);border-radius:10px;padding:5px 8px;font-size:12px;text-align:left;box-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .bytag{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg2);color:var(--muted)}
@@ -570,6 +571,12 @@ function doublonHtml(p){var d=p.doublon;if(!d||p.status==="publie"||p.status==="
   return '<div class="fb" style="background:var(--bad-soft)"><b>⚠️ Peut-être déjà publié :</b> '+esc(d.texte||"")+(u?' <a href="'+esc(u)+'" target="_blank" rel="noopener">Voir la publication</a>':"")+'</div>';}
 function doublonPanel(){var l=visible(state.posts).filter(function(p){return p.doublon&&["publie","refuse"].indexOf(p.status)<0;});if(!l.length)return "";
   return '<section class="panel" style="margin-bottom:16px"><h3>⚠️ Déjà publié ailleurs ?</h3><p class="note">Ces publications ressemblent à quelque chose qui est déjà en ligne. Elles sont retenues tant que tu ne les valides pas.</p>'+l.map(function(p){return '<div class="tmsg"><b>'+esc(p.theme||"")+' <span class="note">'+esc(frDate(p.date))+'</span></b>'+doublonHtml(p)+'<div class="row" style="gap:8px;flex-wrap:wrap"><button data-act="open" data-id="'+esc(p.id)+'">Voir le post prévu</button><button data-act="refuser" data-id="'+esc(p.id)+'">Ne pas le publier</button><button class="ghost" data-act="pasdoublon" data-id="'+esc(p.id)+'">Ce n\'est pas un doublon</button></div></div>';}).join("")+'</section>';}
+/* publié à la main sur Meta : 1 pastille par publication (Instagram et Facebook regroupés, sans les stories) */
+function pubsOf(k){var vu={},out=[];["zp","fr"].forEach(function(acc){if(state.filter[acc]===false)return;(((state.publies||{})[acc]||{}).items||[]).forEach(function(i){
+    if(i.appli||i.type==="Story")return;var d=dAt(i.at);if(isNaN(d))return;var j=ymd(d);if(j.slice(0,7)!==k)return;
+    var c=acc+j+String(i.texte||i.id).replace(/\s+/g," ").slice(0,40);if(vu[c]){if(i.ou==="instagram"&&i.lien)vu[c].lien=i.lien;return;}
+    vu[c]={acc:acc,jour:j,texte:i.texte||i.type,lien:i.lien,type:i.type};out.push(vu[c]);});});return out;}
+function pubChip(i){var u=safeUrl(i.lien),tx=esc(String(i.texte).split("\n")[0].slice(0,60)),at=' class="idea pub '+esc(i.acc)+'" title="Déjà publié à la main : '+tx+'"';return u?'<a'+at+' href="'+esc(u)+'" target="_blank" rel="noopener">📡 '+tx+'</a>':'<span'+at+'>📡 '+tx+'</span>';}
 function viewPublies(){
   var P=state.publies||{},l=[],at="",so=[];["zp","fr"].forEach(function(k){if(state.filter[k]===false||!P[k])return;if(String(P[k].at)>at)at=P[k].at;(P[k].soucis||[]).forEach(function(x){so.push((k==="fr"?"F&R":"Ze Pizza")+" · "+x);});(P[k].items||[]).forEach(function(i){l.push(Object.assign({acc:k},i));});});
   l.sort(function(a,b){return String(b.at).localeCompare(String(a.at));});
@@ -581,7 +588,8 @@ function viewPublies(){
 /* ---------- équipe Ze Pizza : messages, idées, remarques ---------- */
 function whoName(b){return b==="claude"?"Claude":b==="equipe"?"Équipe Ze Pizza":"Juliana";}
 function byTag(p){var b=p.createdBy||(Array.isArray(p.history)&&p.history[0]&&p.history[0].by)||"";return b?'<span class="bytag'+(b==="equipe"?" equipe":"")+'">Ajouté par '+whoName(b)+'</span>':"";}
-function stamp(at){var d=new Date(at||"");return isNaN(d)?"":frDate(ymd(d))+" à "+pad(d.getHours())+"h"+pad(d.getMinutes());}
+function dAt(at){return new Date(String(at||"").replace(/([+-]\d\d)(\d\d)$/,"$1:$2"));}
+function stamp(at){var d=dAt(at);return isNaN(d)?"":frDate(ymd(d))+" à "+pad(d.getHours())+"h"+pad(d.getMinutes());}
 function eqById(id){return (state.equipe||[]).filter(function(m){return m.id===id;})[0]||null;}
 function eqSort(l){return l.slice().sort(function(a,b){return String(b.at||"").localeCompare(String(a.at||""));});}
 function eqBody(m){var po=m.postId?byId(m.postId):null;var im=safeUrl(m.photo);
@@ -626,9 +634,10 @@ function teamNlSheet(n){var el=document.getElementById("sheet");
   el.innerHTML='<div class="sheet" data-act="closebg"><div class="in tform" role="dialog" aria-label="Newsletter"><div class="row"><h2>Newsletter du '+esc(frDate(n.sendDate))+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+teamNlBody(n)+'</div></div>';el.hidden=false;}
 function teamSheet(p){var el=document.getElementById("sheet");
   el.innerHTML='<div class="sheet" data-act="closebg"><div class="in tform" role="dialog" aria-label="Publication"><div class="row"><h2>'+esc(p.theme||"Publication")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+teamBody(p)+'</div></div>';el.hidden=false;}
-function teamCal(k,list,nls){
+function teamCal(k,list,nls,pubs){
   var p=k.split("-"),y=+p[0],mo=+p[1]-1,fetes=fetesOf(y),today=ymd(new Date()),start=new Date(y,mo,1);start.setDate(1-((start.getDay()+6)%7));
   var by={};list.forEach(function(x){(by[x.date]=by[x.date]||[]).push(chip(x));});
+  pubs.forEach(function(i){(by[i.jour]=by[i.jour]||[]).push(pubChip(i));});
   nls.forEach(function(n){(by[n.sendDate]=by[n.sendDate]||[]).push('<button class="idea nlt" data-act="nlopen" data-nl="'+esc(n.id)+'">📰 '+esc(n.subject||"Newsletter")+'</button>');});
   (state.equipe||[]).forEach(function(m){if(m.kind==="idee"&&m.date&&!m.postId&&m.date.slice(0,7)===k&&state.filter[m.account||"zp"]!==false)(by[m.date]=by[m.date]||[]).push('<button class="idea" data-act="ttab" data-v="add">💡 '+esc((m.text||"Photo").slice(0,40))+'</button>');});
   var g='<div class="cal mcal tcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
@@ -638,13 +647,13 @@ function teamCal(k,list,nls){
   var a='<div class="agenda">'+Object.keys(by).sort().map(function(key){var q=key.split("-"),dt=new Date(+q[0],+q[1]-1,+q[2]);return '<div class="aday"><div class="d">'+(+q[2])+'<small>'+DOW[(dt.getDay()+6)%7]+'</small></div><div class="list">'+by[key].join("")+'</div></div>';}).join("")+'</div>';
   return g+a;}
 function teamCards(k){
-  var vw=state.ttab==="posts"?"cartes":"cal",f=state.tst||"";if(vw==="cartes"&&f==="nl")f="";
+  var vw=state.ttab==="posts"?"cartes":"cal",f=state.tst||"";if(vw==="cartes"&&(f==="nl"||f==="meta"))f="";
   var all=visible(state.posts).filter(function(p){return TST[p.status]&&!p.example&&(p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
-  var g=TGRP.filter(function(x){return x[0]===f;})[0],l=g?all.filter(function(p){return g[2].indexOf(p.status)>=0;}):f==="nl"?[]:all,nall=teamNls(k),nls=vw==="cal"&&(!f||f==="nl")?nall:[];
+  var g=TGRP.filter(function(x){return x[0]===f;})[0],l=g?all.filter(function(p){return g[2].indexOf(p.status)>=0;}):f==="nl"||f==="meta"?[]:all,nall=teamNls(k),nls=vw==="cal"&&(!f||f==="nl")?nall:[],pall=vw==="cal"?pubsOf(k):[],pubs=!f||f==="meta"?pall:[];
   return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button></div>'+
-    '<div class="row tleg"><button class="pill" data-act="tst" data-v="" aria-pressed="'+(!f)+'">Tout · '+all.length+'</button>'+TGRP.map(function(x){return '<button class="pill s-'+x[0]+'" data-act="tst" data-v="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+x[1]+' · '+all.filter(function(p){return x[2].indexOf(p.status)>=0;}).length+'</button>';}).join("")+(vw==="cal"?'<button class="pill" data-act="tst" data-v="nl" aria-pressed="'+(f==="nl")+'">📰 Newsletters · '+nall.length+'</button>':"")+'<div class="spacer"></div><button data-act="tadd" data-d="">＋ Ajouter</button></div>'+
-    (vw==="cal"?teamCal(k,l,nls):"")+
-    (l.length||nls.length?(vw==="cartes"?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+teamBody(p)+'</div></article>';}).join("")+'</div>':""):'<p class="note" style="margin-top:14px">'+(f?"Rien dans cette catégorie ce mois-ci.":"Rien de validé pour ce mois : les publications apparaissent dès que Juliana les a validées.")+'</p>');}
+    '<div class="row tleg"><button class="pill" data-act="tst" data-v="" aria-pressed="'+(!f)+'">Tout · '+all.length+'</button>'+TGRP.map(function(x){return '<button class="pill s-'+x[0]+'" data-act="tst" data-v="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+x[1]+' · '+all.filter(function(p){return x[2].indexOf(p.status)>=0;}).length+'</button>';}).join("")+(vw==="cal"?'<button class="pill" data-act="tst" data-v="nl" aria-pressed="'+(f==="nl")+'">📰 Newsletters · '+nall.length+'</button><button class="pill" data-act="tst" data-v="meta" aria-pressed="'+(f==="meta")+'">📡 Posté à la main · '+pall.length+'</button>':"")+'<div class="spacer"></div><button data-act="tadd" data-d="">＋ Ajouter</button></div>'+
+    (vw==="cal"?teamCal(k,l,nls,pubs):"")+
+    (l.length||nls.length||pubs.length?(vw==="cartes"?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+teamBody(p)+'</div></article>';}).join("")+'</div>':""):'<p class="note" style="margin-top:14px">'+(f?"Rien dans cette catégorie ce mois-ci.":"Rien de validé pour ce mois : les publications apparaissent dès que Juliana les a validées.")+'</p>');}
 function teamNews(){
   var t=ymd(new Date()),l=state.filter.zp===false?[]:(state.newsletters||[]).filter(function(n){return n.sendDate&&n.status!=="idees";}),
     nx=l.filter(function(n){return n.sendDate>=t;}).sort(function(a,b){return a.sendDate.localeCompare(b.sendDate);}),pa=l.filter(function(n){return n.sendDate<t;}).sort(function(a,b){return b.sendDate.localeCompare(a.sendDate);}),
@@ -665,8 +674,8 @@ function teamRender(){
   if(sig&&sig===state.tsig&&app.querySelector(".tnews"))return;
   state.tsig=sig;
   var html='<h1>Bonjour l\'équipe Ze Pizza 🍕</h1><p class="note">Ici, vous voyez ce que Juliana a prévu. Vous pouvez commenter, ajouter une idée et discuter avec elle.</p>'+
-    '<div class="seg3 ttabs" role="group" aria-label="Rubriques">'+[["plan","📅 Calendrier"],["posts","📱 Posts"],["news","📰 Newsletters"],["add","➕ Ajouter"],["chat","💬 Chat"+(n&&tab!=="chat"?" ("+n+")":"")]].map(function(v){return '<button data-act="ttab" data-v="'+v[0]+'" aria-pressed="'+(tab===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>'+
-    (tab==="chat"?chatHtml():tab==="add"?teamAdd():tab==="news"?teamNews():teamCards(state.month));
+    '<div class="seg3 ttabs" role="group" aria-label="Rubriques">'+[["plan","📅 Calendrier"],["posts","📱 Posts"],["news","📰 Newsletters"],["pub","📡 Déjà publié"],["add","➕ Ajouter"],["chat","💬 Chat"+(n&&tab!=="chat"?" ("+n+")":"")]].map(function(v){return '<button data-act="ttab" data-v="'+v[0]+'" aria-pressed="'+(tab===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>'+
+    (tab==="chat"?chatHtml():tab==="add"?teamAdd():tab==="news"?teamNews():tab==="pub"?viewPublies():teamCards(state.month));
   keepFocus(function(){app.innerHTML=html;});
   if(tab==="chat"){chatEnd();chatSeen();}
 }
@@ -765,24 +774,24 @@ function viewCal(){
   var k=state.month; var list=visible(monthPosts(k)); var p=k.split("-"); var y=+p[0], mo=+p[1]-1;
   var fetes=fetesOf(y); var today=ymd(new Date());
   var first=new Date(y,mo,1); var start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
-  var byDay={}; list.forEach(function(x){(byDay[x.date]=byDay[x.date]||[]).push(x);});
+  var byDay={}; list.forEach(function(x){(byDay[x.date]=byDay[x.date]||[]).push(chip(x));});var pubs=pubsOf(k);pubs.forEach(function(i){(byDay[i.jour]=byDay[i.jour]||[]).push(pubChip(i));});
   var g='<div class="cal mcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
   for(var i=0;i<42;i++){
     var d=new Date(start);d.setDate(start.getDate()+i); if(i===35&&d.getMonth()!==mo)break;
     var key=ymd(d); var out=d.getMonth()!==mo;
     g+='<div class="day'+(out?" out":"")+(key===today?" today":"")+'"><div class="n"><b>'+d.getDate()+'</b>'+(fetes[key]?'<span class="fete">'+esc(fetes[key])+'</span>':"")+'</div>'+
-      (out?"":(byDay[key]||[]).map(chip).join(""))+'</div>';
+      (out?"":(byDay[key]||[]).join(""))+'</div>';
   }
   g+='</div>';
   var a='<div class="agenda">';
   var days=Object.keys(byDay).sort();
   Object.keys(fetes).forEach(function(f){if(f.slice(0,7)===k&&days.indexOf(f)<0)days.push(f);}); days.sort();
   days.forEach(function(key){var dd=key.split("-");var dt=new Date(+dd[0],+dd[1]-1,+dd[2]);
-    a+='<div class="aday"><div class="d">'+(+dd[2])+'<small>'+DOW[(dt.getDay()+6)%7]+'</small></div><div class="list">'+(fetes[key]?'<span class="note">🎉 '+esc(fetes[key])+'</span>':"")+(byDay[key]||[]).map(chip).join("")+'</div></div>';});
+    a+='<div class="aday"><div class="d">'+(+dd[2])+'<small>'+DOW[(dt.getDay()+6)%7]+'</small></div><div class="list">'+(fetes[key]?'<span class="note">🎉 '+esc(fetes[key])+'</span>':"")+(byDay[key]||[]).join("")+'</div></div>';});
   a+='</div>';
   var stats=["zp","fr"].map(function(acc){var n=monthPosts(k).filter(function(x){return x.account===acc&&x.status!=="refuse";}).length;return '<span class="row" style="gap:6px"><span class="dot '+acc+'"></span>'+esc(ACC[acc].name)+' : <b>'+n+'</b> publication'+(n>1?"s":"")+'</span>';}).join("");
   var vw=state.view||"mois";
-  var body = !list.length ? emptyMonth(k) : vw==="pipeline" ? pipeHtml(list) : vw==="liste" ? listHtml(list) : g+a;
+  var body = !list.length&&!(vw==="mois"&&pubs.length) ? emptyMonth(k) : vw==="pipeline" ? pipeHtml(list) : vw==="liste" ? listHtml(list) : g+a;
   return monthNav(k)+stepsBar(k)+'<div class="row" style="gap:18px">'+stats+'<div class="spacer"></div><button data-act="new">＋ Ajouter une publication</button></div>'+body;
 }
 var PIPE=[["À valider",["propose","a_retravailler"]],["Validé",["valide"]],["Visuel à vérifier",["visuel_pret","visuel_a_retoucher"]],["Prêt à publier",["pret"]],["Publié",["publie"]]];

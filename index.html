@@ -396,6 +396,17 @@ body.team #nav{display:none}
 .bub.me{justify-self:end;background:var(--accent-soft);border-radius:18px 18px 5px 18px}
 .bub b{font-size:12px;color:var(--accent)}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub .note{font-size:11.5px}
 .ttabs{margin:14px 0}
+@media (max-width:760px){
+  .cal.mcal{display:grid;border-radius:14px;margin-bottom:16px}
+  .mcal .dow{padding:5px 0;text-align:center;font-size:10px;letter-spacing:0}
+  .mcal .day{min-height:74px;padding:4px 3px;gap:3px}
+  .mcal .day .n{align-items:center}.mcal .day .n .fete{display:none}
+  .mcal .pchip{padding:2px;justify-content:center;gap:2px;min-width:0;width:100%}
+  .mcal .pchip span:not(.st){display:none}.mcal .pchip .st{font-size:10px;margin:0}
+  .mcal .pchip img{width:24px;height:24px}
+  .mcal .idea{padding:2px;font-size:0;text-align:center}.mcal .idea::before{content:"💡";font-size:14px}.mcal .idea.nlt::before{content:"📰"}
+  .mcal .tplus{width:20px;height:20px;font-size:12px}
+}
 .tform .meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px}.tform .cap{white-space:pre-wrap}
 .tleg{gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .tleg .pill{border:2px solid transparent;cursor:pointer;box-shadow:none}.tleg .pill[aria-pressed="true"]{border-color:currentColor}
@@ -619,7 +630,7 @@ function teamCal(k,list,nls){
   var by={};list.forEach(function(x){(by[x.date]=by[x.date]||[]).push(chip(x));});
   nls.forEach(function(n){(by[n.sendDate]=by[n.sendDate]||[]).push('<button class="idea nlt" data-act="nlopen" data-nl="'+esc(n.id)+'">📰 '+esc(n.subject||"Newsletter")+'</button>');});
   (state.equipe||[]).forEach(function(m){if(m.kind==="idee"&&m.date&&!m.postId&&m.date.slice(0,7)===k&&state.filter[m.account||"zp"]!==false)(by[m.date]=by[m.date]||[]).push('<button class="idea" data-act="ttab" data-v="add">💡 '+esc((m.text||"Photo").slice(0,40))+'</button>');});
-  var g='<div class="cal tcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
+  var g='<div class="cal mcal tcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
   for(var i=0;i<42;i++){var d=new Date(start);d.setDate(start.getDate()+i);if(i===35&&d.getMonth()!==mo)break;var key=ymd(d),out=d.getMonth()!==mo;
     g+='<div class="day'+(out?" out":"")+(key===today?" today":"")+'"><div class="n"><b>'+d.getDate()+'</b>'+(fetes[key]?'<span class="fete">'+esc(fetes[key])+'</span>':"")+(!out&&key>=today?'<button class="tplus" data-act="tadd" data-d="'+key+'" aria-label="Ajouter le '+esc(frDate(key))+'">＋</button>':"")+'</div>'+(out?"":(by[key]||[]).join(""))+'</div>';}
   g+='</div>';
@@ -730,7 +741,7 @@ function visuelsCount(k){var l=monthPosts(k).filter(function(p){return p.status!
 
 function monthNav(k,first){
   return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button><div class="spacer"></div>'+
-    '<div class="seg3" role="group" aria-label="Affichage">'+[["mois",first||"▦ Mois"],["pipeline","☰ Pipeline"],["liste","≡ Liste"]].map(function(v){return '<button data-act="view" data-v="'+v[0]+'" aria-pressed="'+((state.view||"mois")===v[0])+'">'+v[1]+'</button>';}).join("")+'</div></div>';
+    '<div class="seg3" role="group" aria-label="Affichage">'+[["mois",first||"▦ Calendrier"],["pipeline","☰ Pipeline"],["liste","≡ Liste"]].map(function(v){return '<button data-act="view" data-v="'+v[0]+'" aria-pressed="'+((state.view||"mois")===v[0])+'">'+v[1]+'</button>';}).join("")+'</div></div>';
 }
 
 function chip(p){
@@ -744,7 +755,7 @@ function viewCal(){
   var fetes=fetesOf(y); var today=ymd(new Date());
   var first=new Date(y,mo,1); var start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
   var byDay={}; list.forEach(function(x){(byDay[x.date]=byDay[x.date]||[]).push(x);});
-  var g='<div class="cal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
+  var g='<div class="cal mcal">'+DOW.map(function(d){return '<div class="dow">'+d+'</div>';}).join("");
   for(var i=0;i<42;i++){
     var d=new Date(start);d.setDate(start.getDate()+i); if(i===35&&d.getMonth()!==mo)break;
     var key=ymd(d); var out=d.getMonth()!==mo;

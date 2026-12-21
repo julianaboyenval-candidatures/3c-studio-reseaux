@@ -395,7 +395,8 @@ body.team #nav{display:none}
 .bub{max-width:min(78%,560px);justify-self:start;background:var(--bg2);border-radius:18px 18px 18px 5px;padding:10px 14px}
 .bub.me{justify-self:end;background:var(--accent-soft);border-radius:18px 18px 5px 18px}
 .bub b{font-size:12px;color:var(--accent)}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub .note{font-size:11.5px}
-.ttabs{margin:14px 0}
+.ttabs{margin:14px 0;flex-wrap:wrap;border-radius:22px}
+.cards.tnews{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
 @media (max-width:760px){
   .cal.mcal{display:grid;border-radius:14px;margin-bottom:16px}
   .mcal .dow{padding:5px 0;text-align:center;font-size:10px;letter-spacing:0}
@@ -637,13 +638,19 @@ function teamCal(k,list,nls){
   var a='<div class="agenda">'+Object.keys(by).sort().map(function(key){var q=key.split("-"),dt=new Date(+q[0],+q[1]-1,+q[2]);return '<div class="aday"><div class="d">'+(+q[2])+'<small>'+DOW[(dt.getDay()+6)%7]+'</small></div><div class="list">'+by[key].join("")+'</div></div>';}).join("")+'</div>';
   return g+a;}
 function teamCards(k){
-  var vw=state.tview||"cal",f=state.tst||"";
+  var vw=state.ttab==="posts"?"cartes":"cal",f=state.tst||"";if(vw==="cartes"&&f==="nl")f="";
   var all=visible(state.posts).filter(function(p){return TST[p.status]&&!p.example&&(p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
-  var g=TGRP.filter(function(x){return x[0]===f;})[0],l=g?all.filter(function(p){return g[2].indexOf(p.status)>=0;}):f==="nl"?[]:all,nall=teamNls(k),nls=!f||f==="nl"?nall:[];
-  return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button><div class="spacer"></div><div class="seg3" role="group" aria-label="Affichage">'+[["cal","▦ Calendrier"],["cartes","▤ Détail"]].map(function(v){return '<button data-act="tview" data-v="'+v[0]+'" aria-pressed="'+(vw===v[0])+'">'+v[1]+'</button>';}).join("")+'</div></div>'+
-    '<div class="row tleg"><button class="pill" data-act="tst" data-v="" aria-pressed="'+(!f)+'">Tout · '+all.length+'</button>'+TGRP.map(function(x){return '<button class="pill s-'+x[0]+'" data-act="tst" data-v="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+x[1]+' · '+all.filter(function(p){return x[2].indexOf(p.status)>=0;}).length+'</button>';}).join("")+'<button class="pill" data-act="tst" data-v="nl" aria-pressed="'+(f==="nl")+'">📰 Newsletters · '+nall.length+'</button><div class="spacer"></div><button data-act="tadd" data-d="">＋ Ajouter</button></div>'+
+  var g=TGRP.filter(function(x){return x[0]===f;})[0],l=g?all.filter(function(p){return g[2].indexOf(p.status)>=0;}):f==="nl"?[]:all,nall=teamNls(k),nls=vw==="cal"&&(!f||f==="nl")?nall:[];
+  return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button></div>'+
+    '<div class="row tleg"><button class="pill" data-act="tst" data-v="" aria-pressed="'+(!f)+'">Tout · '+all.length+'</button>'+TGRP.map(function(x){return '<button class="pill s-'+x[0]+'" data-act="tst" data-v="'+x[0]+'" aria-pressed="'+(f===x[0])+'">'+x[1]+' · '+all.filter(function(p){return x[2].indexOf(p.status)>=0;}).length+'</button>';}).join("")+(vw==="cal"?'<button class="pill" data-act="tst" data-v="nl" aria-pressed="'+(f==="nl")+'">📰 Newsletters · '+nall.length+'</button>':"")+'<div class="spacer"></div><button data-act="tadd" data-d="">＋ Ajouter</button></div>'+
     (vw==="cal"?teamCal(k,l,nls):"")+
-    (l.length||nls.length?(vw==="cartes"?'<div class="cards">'+nls.map(function(n){return '<article class="card"><div class="body">'+teamNlBody(n)+'</div></article>';}).join("")+l.map(function(p){return '<article class="card"><div class="body">'+teamBody(p)+'</div></article>';}).join("")+'</div>':""):'<p class="note" style="margin-top:14px">'+(f?"Rien dans cette catégorie ce mois-ci.":"Rien de validé pour ce mois : les publications apparaissent dès que Juliana les a validées.")+'</p>');}
+    (l.length||nls.length?(vw==="cartes"?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+teamBody(p)+'</div></article>';}).join("")+'</div>':""):'<p class="note" style="margin-top:14px">'+(f?"Rien dans cette catégorie ce mois-ci.":"Rien de validé pour ce mois : les publications apparaissent dès que Juliana les a validées.")+'</p>');}
+function teamNews(){
+  var t=ymd(new Date()),l=state.filter.zp===false?[]:(state.newsletters||[]).filter(function(n){return n.sendDate&&n.status!=="idees";}),
+    nx=l.filter(function(n){return n.sendDate>=t;}).sort(function(a,b){return a.sendDate.localeCompare(b.sendDate);}),pa=l.filter(function(n){return n.sendDate<t;}).sort(function(a,b){return b.sendDate.localeCompare(a.sendDate);}),
+    card=function(n){return '<article class="card"><div class="body tform">'+teamNlBody(n)+'</div></article>';};
+  if(!l.length)return '<div class="empty"><strong>Aucune newsletter à afficher</strong><span>'+(state.filter.zp===false?"Les newsletters concernent Ze Pizza : choisis « Tous » ou « Ze Pizza ».":"Elles apparaissent ici dès que Juliana leur donne une date.")+'</span></div>';
+  return (nx.length?'<h2 style="margin:6px 0 12px">À venir</h2><div class="cards tnews">'+nx.map(card).join("")+'</div>':"")+(pa.length?'<h2 style="margin:26px 0 12px">Déjà passées</h2><div class="cards tnews">'+pa.map(card).join("")+'</div>':"");}
 function teamAdd(){var ph=safeUrl(tdraft("photo")),ac=tdraft("acc")||(state.filter.zp===false?"fr":"zp"),mine=eqSort((state.equipe||[]).filter(function(m){return m.kind==="idee";}));
   return '<section class="panel tform" style="margin-bottom:16px"><h3>➕ Ajouter une idée, une info ou une photo</h3><label for="tm-acc">Pour<select id="tm-acc" data-td="acc"><option value="zp"'+(ac==="zp"?" selected":"")+'>Ze Pizza</option><option value="fr"'+(ac==="fr"?" selected":"")+'>Fourchette &amp; Roulette</option></select></label><label for="tm-text">Votre message<textarea id="tm-text" data-td="text" maxlength="3000" style="min-height:90px" placeholder="Ex. : on a une nouvelle recette, un événement samedi…">'+esc(tdraft("text"))+'</textarea></label>'+
     '<div class="grid2"><label for="tm-date">Date souhaitée (facultatif)<input id="tm-date" type="date" data-td="date" value="'+esc(tdraft("date"))+'"></label><label for="tm-photo">Photo (facultatif)<input id="tm-photo" type="file" accept="image/*"></label></div>'+
@@ -653,14 +660,18 @@ function teamAdd(){var ph=safeUrl(tdraft("photo")),ac=tdraft("acc")||(state.filt
 function teamRender(){
   var app=document.getElementById("app"),ae=document.activeElement,tab=state.ttab||"plan",n=chatNew();
   if(tab==="add"&&(state.tupload||(ae&&/^tm-(date|photo|acc)$/.test(ae.id||""))))return;
+  /* les aperçus de newsletters ne se rechargent que si quelque chose a changé */
+  var sig=tab==="news"?JSON.stringify([state.filter,state.newsletters,state.equipe]):"";
+  if(sig&&sig===state.tsig&&app.querySelector(".tnews"))return;
+  state.tsig=sig;
   var html='<h1>Bonjour l\'équipe Ze Pizza 🍕</h1><p class="note">Ici, vous voyez ce que Juliana a prévu. Vous pouvez commenter, ajouter une idée et discuter avec elle.</p>'+
-    '<div class="seg3 ttabs" role="group" aria-label="Rubriques">'+[["plan","📅 Calendrier"],["add","➕ Ajouter"],["chat","💬 Chat"+(n&&tab!=="chat"?" ("+n+")":"")]].map(function(v){return '<button data-act="ttab" data-v="'+v[0]+'" aria-pressed="'+(tab===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>'+
-    (tab==="chat"?chatHtml():tab==="add"?teamAdd():teamCards(state.month));
+    '<div class="seg3 ttabs" role="group" aria-label="Rubriques">'+[["plan","📅 Calendrier"],["posts","📱 Posts"],["news","📰 Newsletters"],["add","➕ Ajouter"],["chat","💬 Chat"+(n&&tab!=="chat"?" ("+n+")":"")]].map(function(v){return '<button data-act="ttab" data-v="'+v[0]+'" aria-pressed="'+(tab===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>'+
+    (tab==="chat"?chatHtml():tab==="add"?teamAdd():tab==="news"?teamNews():teamCards(state.month));
   keepFocus(function(){app.innerHTML=html;});
   if(tab==="chat"){chatEnd();chatSeen();}
 }
 function eqSend(o,keys){var id="eq-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);o.by=o.by||"equipe";o.account=o.account||"zp";o.at=new Date().toISOString();
-  setDoc("equipe",id,o).then(function(){keys.forEach(function(k){delete state.tdraft[k];});if(document.activeElement)document.activeElement.blur();o.id=id;state.equipe=(state.equipe||[]).filter(function(m){return m.id!==id;}).concat([o]);toast(o.by==="equipe"?"Envoyé à Juliana":"Envoyé à l'équipe");render();var sh=document.getElementById("sheet");if(state.role==="equipe"&&!sh.hidden){if(o.postId&&byId(o.postId))teamSheet(byId(o.postId));else if(o.nlId&&nlById(o.nlId))teamNlSheet(nlById(o.nlId));}}).catch(err);}
+  setDoc("equipe",id,o).then(function(){keys.forEach(function(k){delete state.tdraft[k];});state.tsig="";if(document.activeElement)document.activeElement.blur();o.id=id;state.equipe=(state.equipe||[]).filter(function(m){return m.id!==id;}).concat([o]);toast(o.by==="equipe"?"Envoyé à Juliana":"Envoyé à l'équipe");render();var sh=document.getElementById("sheet");if(state.role==="equipe"&&!sh.hidden){if(o.postId&&byId(o.postId))teamSheet(byId(o.postId));else if(o.nlId&&nlById(o.nlId))teamNlSheet(nlById(o.nlId));}}).catch(err);}
 document.addEventListener("input",function(e){var k=e.target&&e.target.getAttribute&&e.target.getAttribute("data-td");if(k){(state.tdraft=state.tdraft||{})[k]=e.target.value;}});
 document.addEventListener("change",function(e){var x=e.target;if(!x||x.id!=="tm-photo"||!x.files||!x.files[0])return;var st=document.getElementById("tm-st");st.textContent="Envoi de la photo…";state.tupload=true;
   var u=URL.createObjectURL(x.files[0]),im=new Image();
@@ -1539,7 +1550,6 @@ document.addEventListener("click",function(ev){
   if(state.role==="equipe"){
     if(a==="open"){if(p)teamSheet(p);return;}
     if(a==="nlopen"){var tn=nlById(t.getAttribute("data-nl"));if(tn)teamNlSheet(tn);return;}
-    if(a==="tview"){state.tview=t.getAttribute("data-v");render();return;}
     if(a==="tst"){state.tst=t.getAttribute("data-v");render();return;}
     if(a==="tadd"){var td=t.getAttribute("data-d");state.tdraft=state.tdraft||{};if(td)state.tdraft.date=td;state.ttab="add";t.blur();render();scrollTo(0,0);var tt=document.getElementById("tm-text");if(tt)tt.focus();return;}
     if(["zoom","unzoom","galnav","month","acct","close","closebg"].indexOf(a)<0)return;

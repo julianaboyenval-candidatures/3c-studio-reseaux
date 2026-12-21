@@ -153,12 +153,13 @@
     async role() {
       const k = "agency3c.role." + (session && session.user_id);
       try {
-        const rows = await (await api("/rest/v1/agency_members?select=role", { method: "GET" })).json();
+        const rows = await (await api("/rest/v1/agency_members?select=*", { method: "GET" })).json();
         const r = rows[0] ? rows[0].role : "aucun";
-        try { localStorage.setItem(k, r); } catch (e) { /* stockage indisponible */ }
+        try { localStorage.setItem(k, r); localStorage.setItem(k + ".nom", (rows[0] && rows[0].nom) || ""); } catch (e) { /* stockage indisponible */ }
         return r;
       } catch (e) { try { return localStorage.getItem(k) || ""; } catch (x) { return ""; } }
     },
+    nom() { try { return localStorage.getItem("agency3c.role." + (session && session.user_id) + ".nom") || ""; } catch (e) { return ""; } },
     /* photo envoyée par l'équipe : dossier equipe/ uniquement */
     async upload(blob) {
       const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, "0")).join("");
@@ -169,5 +170,13 @@
     logout() { lsSet(null); session = null; location.reload(); }
   };
 
-  if ("serviceWorker" in navigator) addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => { /* l'appli marche quand même en ligne */ }); });
+  if ("serviceWorker" in navigator) addEventListener("load", () => {
+    /* nouvelle version : la page se recharge toute seule, sauf si on est en train d'écrire */
+    let avant = !!navigator.serviceWorker.controller, neuve = false;
+    const libre = () => { const s = document.getElementById("sheet"); return (!s || s.hidden) && !document.querySelector(".login") && !Array.from(document.querySelectorAll("textarea")).some(t => t.value.trim()) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ""); };
+    const essai = () => { if (neuve && libre()) { neuve = false; location.reload(); } };
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (avant) { neuve = true; essai(); } avant = true; });
+    setInterval(essai, 5000);
+    navigator.serviceWorker.register("sw.js").then(r => { document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") r.update().catch(() => { /* hors ligne */ }); }); }).catch(() => { /* l'appli marche quand même en ligne */ });
+  });
 })();

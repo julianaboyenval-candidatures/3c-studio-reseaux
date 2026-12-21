@@ -597,14 +597,26 @@ function stamp(at){var d=dAt(at);return isNaN(d)?"":frDate(ymd(d))+" à "+pad(d.
 function eqById(id){return (state.equipe||[]).filter(function(m){return m.id===id;})[0]||null;}
 function eqSort(l){return l.slice().sort(function(a,b){return String(b.at||"").localeCompare(String(a.at||""));});}
 function eqBody(m){var po=m.postId?byId(m.postId):null;var im=safeUrl(m.photo);
-  return '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="bytag equipe">'+whoName(m.by,m.nom)+'</span><b>'+(m.kind==="remarque"?"💬 Commentaire"+(po?" sur « "+esc(po.theme||"")+" »":m.nlId?" sur la newsletter « "+esc((nlById(m.nlId)||{}).subject||"")+" »":""):"💡 Idée de publication")+'</b><span class="note">'+(m.account==="fr"?"F&amp;R":"Ze Pizza")+' · '+esc(stamp(m.at))+(m.date?" · souhaitée le "+esc(frDate(m.date)):"")+'</span></div><p>'+esc(m.text||"")+'</p>'+
+  return '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="bytag equipe">'+whoName(m.by,m.nom)+'</span><b>'+(m.kind==="remarque"?"💬 Commentaire"+(po?" sur « "+esc(po.theme||"")+" »":m.nlId?" sur la newsletter « "+esc((nlById(m.nlId)||{}).subject||"")+" »":""):"💡 Idée de publication")+'</b><span class="note">'+(m.account==="fr"?"F&amp;R":"Ze Pizza")+' · '+esc(stamp(m.at))+(m.date?" · souhaitée le "+esc(frDate(m.date)):"")+'</span>'+eqTag(m)+'</div><p>'+esc(m.text||"")+'</p>'+
     (im?'<button data-act="zoom" data-src="'+esc(im)+'" style="all:unset;cursor:zoom-in" aria-label="Agrandir la photo"><img alt="Photo envoyée par l\'équipe" src="'+esc(im)+'"></button>':"")+
     (m.reply?'<p><span class="bytag">Juliana</span> '+esc(m.reply)+'</p>':"");}
+/* Juliana décide : accepter (avec ou sans modification) ou refuser */
+function eqTag(m){return m.decision?' <span class="pill s-'+(m.decision==="non"?"refuse":"valide")+'">'+({modif:"✓ Accepté, modification demandée",ok:"✓ Accepté",non:"✕ Non retenu"}[m.decision]||"")+'</span>':"";}
+function eqCan(m){var p=m.postId?byId(m.postId):null,n=m.nlId?nlById(m.nlId):null;return p?["propose","a_retravailler","valide","visuel_a_retoucher","visuel_pret","pret"].indexOf(p.status)>=0:!!(n&&n.html&&n.status!=="programmee");}
+function eqDecide(m,c){if(state.role==="equipe"||m.by!=="equipe"||m.kind==="chat"||m.decision)return "";
+  var b=function(act,cls,l){return '<button class="'+cls+'" data-act="'+act+'" data-eq="'+esc(m.id)+'">'+l+'</button>';},f=state.eqf&&state.eqf.id===m.id?state.eqf.mode:"",h="";
+  if(f){var k=f+"-"+m.id,i="eq-"+c+"-"+k,p=m.postId?byId(m.postId):null;
+    h='<div class="tform" style="width:100%"><label for="'+esc(i)+'">'+(f==="modif"?"Ce que Claude doit modifier (tu peux changer le texte)":"Un mot d\'explication (facultatif, "+(m.nom?esc(m.nom):"l\'équipe")+" le verra)")+'<textarea id="'+esc(i)+'" data-td="'+esc(k)+'" maxlength="3000" style="min-height:64px">'+esc(tdraft(k))+'</textarea></label>'+
+      (f==="modif"?'<p class="note">Prêt '+nextPass()+'.'+(p?(p.status==="pret"?" Ce post était prêt à publier : il est mis en pause jusqu\'à ce que tu le revalides.":" Tu devras ensuite le valider.")+" Publication prévue le "+esc(frDate(p.date))+(p.time?" à "+esc(p.time):"")+".":"")+'</p>':"")+
+      '<div class="row" style="flex-wrap:wrap;gap:8px">'+(f==="modif"?b("eqmodok","primary","✨ Lancer la modification"):b("eqnonok","primary","✕ Confirmer le refus"))+b("eqcancel","ghost","Annuler")+'</div></div>';}
+  else h=(m.kind==="remarque"?(eqCan(m)?b("eqmod","ok","✨ Accepter et modifier"):"")+b("eqyes","","✓ Accepter sans modifier"):"")+b("eqnon","ghost","✕ Refuser");
+  return '<div class="row" data-eqd="'+esc(m.id)+'" data-c="'+esc(c)+'" style="flex-wrap:wrap;gap:8px;margin-top:8px">'+h+'</div>';}
+function eqRefresh(m){Array.prototype.forEach.call(document.querySelectorAll('[data-eqd="'+m.id+'"]'),function(e){e.outerHTML=eqDecide(m,e.getAttribute("data-c"))||eqTag(m);});}
 function equipePanel(){var l=eqSort((state.equipe||[]).filter(function(m){return !m.seen&&m.kind!=="chat"&&state.filter[m.account||"zp"]!==false;})),cn=chatNew();if(!l.length&&!cn)return "";
   return '<section class="panel" style="margin-bottom:16px"><h3>👋 Ajouté par Nathalie et l\'équipe <span class="pill s-propose">'+(l.length+cn)+'</span></h3>'+(cn?'<div class="tmsg"><div class="row"><b>💬 '+cn+' nouveau'+(cn>1?"x":"")+' message'+(cn>1?"s":"")+' dans le chat</b><a href="#messages">Ouvrir le chat</a></div></div>':"")+l.map(function(m){var po=m.postId?byId(m.postId):null;
     return '<div class="tmsg">'+eqBody(m)+'<div class="row" style="flex-wrap:wrap;gap:8px">'+(m.kind==="remarque"?(po?'<button data-act="eqopen" data-eq="'+esc(m.id)+'">Voir la publication</button>':m.nlId?'<button data-act="nlopen" data-nl="'+esc(m.nlId)+'">Voir la newsletter</button>':""):'<button class="ok" data-act="eqpost" data-eq="'+esc(m.id)+'">En faire une publication</button>')+
-      '<button data-act="eqreply" data-eq="'+esc(m.id)+'">Répondre</button><button class="ghost" data-act="eqseen" data-eq="'+esc(m.id)+'">✓ Vu</button></div></div>';}).join("")+'</section>';}
-function eqOnPost(p){return eqSort((state.equipe||[]).filter(function(m){return m.postId===p.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>'+whoName(m.by,m.nom)+' :</b> '+esc(m.text||"")+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+'</div>';}).join("");}
+      '<button data-act="eqreply" data-eq="'+esc(m.id)+'">Répondre</button>'+(m.kind==="remarque"?"":'<button class="ghost" data-act="eqseen" data-eq="'+esc(m.id)+'">✓ Vu</button>')+'</div>'+eqDecide(m,"a")+'</div>';}).join("")+'</section>';}
+function eqOnPost(p){return eqSort((state.equipe||[]).filter(function(m){return m.postId===p.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>'+whoName(m.by,m.nom)+' :</b> '+esc(m.text||"")+eqTag(m)+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+eqDecide(m,"b")+'</div>';}).join("");}
 var TST={valide:"Validé",visuel_a_retoucher:"Visuel en retouche",visuel_pret:"Visuel à vérifier",pret:"Prêt à publier",publie:"Publié"};
 var TGRP=[["valide","Validé",["valide"]],["visuel_pret","Visuel à vérifier",["visuel_pret","visuel_a_retoucher"]],["pret","Prêt à publier",["pret"]],["publie","Publié",["publie"]]];
 function tdraft(k){return (state.tdraft=state.tdraft||{})[k]||"";}
@@ -628,7 +640,7 @@ function teamBody(p){
   return ((safeUrl(p.reelUrl)||previewOf(p).urls.length)?galHtml(p,false):'<div class="empty"><span>Visuel en préparation</span></div>')+
     '<div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Publication")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(TST[p.status])+'</span></div><div class="meta"><b>'+(p.account==="fr"?"Fourchette &amp; Roulette":"Ze Pizza")+'</b><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span></div><div><span class="bytag'+(p.createdBy==="equipe"?' equipe">Idée : '+whoName("equipe",p.createdNom):'">Prévu par Juliana')+'</span></div><div class="cap" style="max-height:none">'+esc(p.caption||"")+'</div>'+eqOnPost(p)+
     '<label for="tr-'+esc(p.id)+'">Votre commentaire<textarea id="tr-'+esc(p.id)+'" data-td="r-'+esc(p.id)+'" maxlength="3000" style="min-height:60px">'+esc(tdraft("r-"+p.id))+'</textarea></label><div><button class="primary" data-act="trsend" data-id="'+esc(p.id)+'">Envoyer le commentaire</button></div>';}
-function eqOnNl(n){return eqSort((state.equipe||[]).filter(function(m){return m.nlId===n.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>'+whoName(m.by,m.nom)+' :</b> '+esc(m.text||"")+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+'</div>';}).join("");}
+function eqOnNl(n){return eqSort((state.equipe||[]).filter(function(m){return m.nlId===n.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>'+whoName(m.by,m.nom)+' :</b> '+esc(m.text||"")+eqTag(m)+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+eqDecide(m,"b")+'</div>';}).join("");}
 function nlEtat(n){return n.status==="programmee"?(n.sendDate<=ymd(new Date())?"Envoyée":"Programmée"):n.status==="validation"?"À valider":"En préparation";}
 function teamNls(k){return state.filter.zp===false?[]:(state.newsletters||[]).filter(function(n){return n.sendDate&&n.sendDate.slice(0,7)===k&&n.status!=="idees";}).sort(function(a,b){return a.sendDate.localeCompare(b.sendDate);});}
 function teamNlBody(n){return '<div class="row" style="justify-content:space-between"><h3>📰 '+esc(n.subject||"Newsletter")+'</h3><span class="pill s-'+(n.status==="programmee"?"publie":"propose")+'">'+nlEtat(n)+'</span></div><div class="meta"><b>Newsletter Ze Pizza</b><span>envoi '+esc(frDate(n.sendDate))+'</span></div>'+
@@ -713,12 +725,23 @@ function eqClick(a,t,p){
   if(a==="trsend"&&p){var k="r-"+p.id,rt=tdraft(k).trim();if(!rt){toast("Écrivez votre remarque");return;}t.disabled=true;eqSend({kind:"remarque",postId:p.id,account:p.account,text:rt},[k]);setTimeout(function(){t.disabled=false;},2500);return;}
   var m=eqById(t.getAttribute("data-eq"));if(!m)return;
   if(a==="eqseen"){save("equipe",m.id,{seen:true}).then(function(){toast("Marqué comme vu");}).catch(err);return;}
+  if(a==="eqmod"||a==="eqnon"){state.eqf={id:m.id,mode:a==="eqmod"?"modif":"non"};state.tdraft=state.tdraft||{};if(a==="eqmod"&&!state.tdraft["modif-"+m.id])state.tdraft["modif-"+m.id]=m.text||"";eqRefresh(m);var ea=document.querySelectorAll('[data-td="'+state.eqf.mode+"-"+m.id+'"]');if(ea.length)ea[ea.length-1].focus();return;}
+  if(a==="eqcancel"){state.eqf=null;eqRefresh(m);return;}
+  if(a==="eqyes"||a==="eqnonok"||a==="eqmodok"){
+    var dn=new Date().toISOString(),dc={decision:a==="eqyes"?"ok":a==="eqnonok"?"non":"modif",decidedAt:dn,seen:true},first=Promise.resolve(),qp=m.postId?byId(m.postId):null,qn=m.nlId?nlById(m.nlId):null;
+    if(a==="eqnonok"){var why=tdraft("non-"+m.id).trim();if(why){dc.reply=why;dc.repliedAt=dn;}}
+    if(a==="eqmodok"){var dm=tdraft("modif-"+m.id).trim();if(!dm){toast("Écris ce qu'il faut modifier");return;}if(!eqCan(m)){toast("Trop tard pour modifier : c'est déjà parti");return;}
+      dm="Demande de "+(m.nom||"l'équipe Ze Pizza")+", acceptée par Juliana : "+dm;
+      if(qp){var qs=["visuel_pret","pret","visuel_a_retoucher"].indexOf(qp.status)>=0?"visuel_a_retoucher":"a_retravailler",qf=(qp.status===qs&&qp.feedback?qp.feedback+"\n":"")+dm;first=save("posts",qp.id,{status:qs,feedback:qf,history:hist(qp,qs,dm)});}
+      else first=save("newsletters",qn.id,{genStatus:"a_corriger",fixNote:(qn.genStatus==="a_corriger"&&qn.fixNote?qn.fixNote+"\n":"")+dm,genAskedAt:dn});}
+    t.disabled=true;var inS=!!t.closest("#sheet");
+    first.then(function(){return save("equipe",m.id,dc);}).then(function(){Object.assign(m,dc);state.eqf=null;if(state.tdraft){delete state.tdraft["modif-"+m.id];delete state.tdraft["non-"+m.id];}eqRefresh(m);render();if(inS&&dc.decision==="modif")closeSheet();toast(dc.decision==="modif"?"Modification lancée : prête "+nextPass():dc.decision==="ok"?"Commentaire accepté":"Commentaire refusé");}).catch(function(e){t.disabled=false;err(e);});return;}
   if(a==="eqopen"){var q=byId(m.postId);if(q)openSheet(q);return;}
   if(a==="eqreply"){var r=window.prompt("Ta réponse à "+(m.nom||"l'équipe Ze Pizza")+" :",m.reply||"");if(r&&r.trim())save("equipe",m.id,{reply:r.trim(),repliedAt:new Date().toISOString(),seen:true}).then(function(){toast("Réponse envoyée");}).catch(err);return;}
   if(a==="eqpost"){t.disabled=true;var now=new Date().toISOString(),d=m.date||addDays(ymd(new Date()),7),ac=m.account==="fr"?"fr":"zp",id="p-"+d+"-"+ac+"-"+m.id.slice(-5),im=safeUrl(m.photo);
     var np={account:ac,format:"Post",date:d,month:d.slice(0,7),time:ac==="fr"?"12:00":"18:30",status:"a_retravailler",theme:(m.text||"Idée de l'équipe").split("\n")[0].slice(0,60),caption:"",feedback:"Prépare la légende et le visuel à partir de cette idée de l'équipe : "+(m.text||"(photo seule)"),source:m.nom||"Équipe Ze Pizza",createdBy:"equipe",createdNom:m.nom||"",createdAt:now,history:[{at:m.at||now,by:"equipe",nom:m.nom||"",action:"idée proposée",text:m.text||""},{at:now,by:"moi",action:"transformée en publication",text:""}]};
     if(im)np.imageUrl=im;
-    setDoc("posts",id,np).then(function(){return save("equipe",m.id,{seen:true,postId:id});}).then(function(){toast("Publication créée le "+frDate(d)+" : Claude la prépare");}).catch(err);}
+    setDoc("posts",id,np).then(function(){return save("equipe",m.id,{seen:true,postId:id,decision:"ok"});}).then(function(){toast("Publication créée le "+frDate(d)+" : Claude la prépare");}).catch(err);}
 }
 
 /* ---------- rendu ---------- */
@@ -1440,6 +1463,7 @@ function openSheet(p){
     '<div class="row"><h2>'+(isNew?"Nouvelle publication":"Publication")+'</h2><div class="spacer"></div><button class="ghost" data-act="close" aria-label="Fermer">✕</button></div>'+
     (isNew?"":galHtml(p,false))+
     (isNew?"":'<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="pill s-'+esc(p.status)+'">'+esc(ST[p.status]||p.status)+'</span>'+cardActions(p).replace(/<button[^>]*data-act="open"[^>]*>[^<]*<\/button>/,"")+'</div>')+
+    (isNew?"":eqOnPost(p))+
     '<div class="grid2"><label for="e-acc">Compte<select id="e-acc"><option value="zp"'+(p.account==="zp"?" selected":"")+'>Ze Pizza</option><option value="fr"'+(p.account==="fr"?" selected":"")+'>Fourchette &amp; Roulette</option></select></label>'+
     '<label for="e-fmt">Format<select id="e-fmt">'+["Post","Carrousel","Story","Reel"].map(function(x){return '<option'+(p.format===x?" selected":"")+'>'+x+'</option>';}).join("")+'</select></label>'+
     '<label for="e-date">Date<input id="e-date" type="date" value="'+esc(p.date)+'"></label><label for="e-time">Heure<input id="e-time" type="time" value="'+esc(p.time||"")+'"></label></div>'+
@@ -1571,7 +1595,7 @@ document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-act]"); if(!t)return;
   var a=t.getAttribute("data-act"), id=t.getAttribute("data-id"), p=id?byId(id):null;
   if(a.indexOf("stu")===0){studioClick(a,t);return;}
-  if(/^(tmsend|trsend|ttab|chatsend|eq(seen|open|reply|post))$/.test(a)){eqClick(a,t,p);return;}
+  if(/^(tmsend|trsend|ttab|chatsend|eq(seen|open|reply|post|mod|modok|non|nonok|yes|cancel))$/.test(a)){eqClick(a,t,p);return;}
   if(state.role==="equipe"){
     if(a==="open"){if(p)teamSheet(p);return;}
     if(a==="nlopen"){var tn=nlById(t.getAttribute("data-nl"));if(tn)teamNlSheet(tn);return;}

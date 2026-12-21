@@ -149,6 +149,23 @@
   window.AgencyBackend = {
     async ready() { if (!session) await showLogin(); return db; },
     user() { return session && session.user_id; },
+    /* rôle du compte connecté : owner, equipe, ou aucun */
+    async role() {
+      const k = "agency3c.role." + (session && session.user_id);
+      try {
+        const rows = await (await api("/rest/v1/agency_members?select=role", { method: "GET" })).json();
+        const r = rows[0] ? rows[0].role : "aucun";
+        try { localStorage.setItem(k, r); } catch (e) { /* stockage indisponible */ }
+        return r;
+      } catch (e) { try { return localStorage.getItem(k) || ""; } catch (x) { return ""; } }
+    },
+    /* photo envoyée par l'équipe : dossier equipe/ uniquement */
+    async upload(blob) {
+      const rnd = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, "0")).join("");
+      const name = "equipe/" + rnd + ".jpg";
+      await api("/storage/v1/object/agency3c/" + name, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+      return C.url + "/storage/v1/object/public/agency3c/" + name;
+    },
     logout() { lsSet(null); session = null; location.reload(); }
   };
 

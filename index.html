@@ -390,6 +390,13 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .todo b{font-family:var(--display);font-size:30px;font-weight:600;line-height:1}
 .todo span{font-size:12px;color:var(--muted);font-weight:600}
 .todo a.hot b{color:var(--accent)}
+body.team #nav,body.team #switch{display:none}
+.bytag{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg2);color:var(--muted)}
+.bytag.equipe{background:var(--accent-soft);color:var(--accent)}
+.tmsg{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.tmsg img{max-width:180px;border-radius:12px;display:block}
+.tmsg p,.tform p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tform{display:grid;gap:10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
@@ -508,6 +515,8 @@ function boot(){
     if(!db){document.getElementById("conn").textContent="Base non disponible (connecte-toi à claude.ai)";state.ready=true;render();return;}
     state.db=db; document.getElementById("conn").textContent="";
     var loaded=0;function done(){loaded++;if(loaded>=1){state.ready=true;}render();}
+    if(window.AgencyBackend&&window.AgencyBackend.role)window.AgencyBackend.role().then(function(r){state.role=r;document.body.classList.toggle("team",r==="equipe");if(r==="equipe")state.month=monthKey(new Date());if(r==="aucun")document.getElementById("conn").textContent="Ce compte n'est pas encore activé : demande à Juliana.";render();});
+    db.collection("equipe").onSnapshot(function(s){state.equipe=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("posts").onSnapshot(function(s){state.posts=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});done();},onErr);
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
     db.collection("infos").onSnapshot(function(s){state.infos=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
@@ -527,6 +536,63 @@ function boot(){
 }
 function onErr(e){document.getElementById("conn").textContent="Erreur de lecture : "+(e&&e.message||"");state.ready=true;render();}
 
+
+/* ---------- équipe Ze Pizza : messages, idées, remarques ---------- */
+function whoName(b){return b==="claude"?"Claude":b==="equipe"?"Équipe Ze Pizza":"Juliana";}
+function byTag(p){var b=p.createdBy||(Array.isArray(p.history)&&p.history[0]&&p.history[0].by)||"";return b?'<span class="bytag'+(b==="equipe"?" equipe":"")+'">Ajouté par '+whoName(b)+'</span>':"";}
+function stamp(at){var d=new Date(at||"");return isNaN(d)?"":frDate(ymd(d))+" à "+pad(d.getHours())+"h"+pad(d.getMinutes());}
+function eqById(id){return (state.equipe||[]).filter(function(m){return m.id===id;})[0]||null;}
+function eqSort(l){return l.slice().sort(function(a,b){return String(b.at||"").localeCompare(String(a.at||""));});}
+function eqBody(m){var po=m.postId?byId(m.postId):null;var im=safeUrl(m.photo);
+  return '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="bytag equipe">Équipe Ze Pizza</span><b>'+(m.kind==="remarque"?"💬 Remarque"+(po?" sur « "+esc(po.theme||"")+" »":""):"💡 Idée de publication")+'</b><span class="note">'+esc(stamp(m.at))+(m.date?" · souhaitée le "+esc(frDate(m.date)):"")+'</span></div><p>'+esc(m.text||"")+'</p>'+
+    (im?'<button data-act="zoom" data-src="'+esc(im)+'" style="all:unset;cursor:zoom-in" aria-label="Agrandir la photo"><img alt="Photo envoyée par l\'équipe" src="'+esc(im)+'"></button>':"")+
+    (m.reply?'<p><span class="bytag">Juliana</span> '+esc(m.reply)+'</p>':"");}
+function equipePanel(){var l=eqSort((state.equipe||[]).filter(function(m){return !m.seen;}));if(!l.length||state.filter.zp===false)return "";
+  return '<section class="panel" style="margin-bottom:16px"><h3>👋 Ajouté par l\'équipe Ze Pizza <span class="pill s-propose">'+l.length+'</span></h3>'+l.map(function(m){var po=m.postId?byId(m.postId):null;
+    return '<div class="tmsg">'+eqBody(m)+'<div class="row" style="flex-wrap:wrap;gap:8px">'+(m.kind==="remarque"?(po?'<button data-act="eqopen" data-eq="'+esc(m.id)+'">Voir la publication</button>':""):'<button class="ok" data-act="eqpost" data-eq="'+esc(m.id)+'">En faire une publication</button>')+
+      '<button data-act="eqreply" data-eq="'+esc(m.id)+'">Répondre</button><button class="ghost" data-act="eqseen" data-eq="'+esc(m.id)+'">✓ Vu</button></div></div>';}).join("")+'</section>';}
+function eqOnPost(p){return eqSort((state.equipe||[]).filter(function(m){return m.postId===p.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>Équipe Ze Pizza :</b> '+esc(m.text||"")+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+'</div>';}).join("");}
+var TST={valide:"Visuel en préparation",visuel_a_retoucher:"Visuel en préparation",visuel_pret:"Visuel en préparation",pret:"Programmé",publie:"Publié"};
+function tdraft(k){return (state.tdraft=state.tdraft||{})[k]||"";}
+function teamRender(){
+  var app=document.getElementById("app"),ae=document.activeElement;
+  if(ae&&app.contains(ae)&&/^(TEXTAREA|INPUT)$/.test(ae.tagName)&&app.querySelector(".tform"))return;
+  var k=state.month,ph=safeUrl(tdraft("photo"));
+  var l=state.posts.filter(function(p){return p.account==="zp"&&TST[p.status]&&!p.example&&(p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
+  var mine=eqSort((state.equipe||[]).filter(function(m){return m.kind!=="remarque";}));
+  app.innerHTML='<h1>Bonjour l\'équipe Ze Pizza 🍕</h1><p class="note">Voici les publications prévues par Juliana. Vous pouvez proposer une idée, envoyer une photo ou laisser une remarque.</p>'+
+    '<section class="panel tform" style="margin:16px 0"><h3>💡 Proposer une idée ou une info</h3><label for="tm-text">Votre message<textarea id="tm-text" data-td="text" maxlength="3000" style="min-height:90px" placeholder="Ex. : on a une nouvelle recette, un événement samedi…">'+esc(tdraft("text"))+'</textarea></label>'+
+    '<div class="grid2"><label for="tm-date">Date souhaitée (facultatif)<input id="tm-date" type="date" data-td="date" value="'+esc(tdraft("date"))+'"></label><label for="tm-photo">Photo (facultatif)<input id="tm-photo" type="file" accept="image/*"></label></div>'+
+    '<span class="note" id="tm-st">'+(ph?"Photo ajoutée ✓":"")+'</span>'+(ph?'<img alt="Photo ajoutée" src="'+esc(ph)+'" style="max-width:160px;border-radius:12px">':"")+
+    '<div><button class="primary" data-act="tmsend">Envoyer à Juliana</button></div></section>'+
+    (mine.length?'<section class="panel" style="margin-bottom:16px"><h3>Vos messages</h3>'+mine.slice(0,10).map(function(m){return '<div class="tmsg">'+eqBody(m)+(m.reply?"":'<span class="note">'+(m.seen?"✓ Vu par Juliana":"Envoyé")+'</span>')+'</div>';}).join("")+'</section>':"")+
+    '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button></div>'+
+    (l.length?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+(TST[p.status]==="Visuel en préparation"?'<div class="empty"><span>Visuel en préparation</span></div>':galHtml(p,false))+
+      '<div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Publication")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(TST[p.status])+'</span></div><div class="meta"><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span></div><div><span class="bytag'+(p.createdBy==="equipe"?' equipe">Idée de l\'équipe Ze Pizza':'">Validé par Juliana')+'</span></div><div class="cap" style="max-height:none">'+esc(p.caption||"")+'</div>'+eqOnPost(p)+
+      (p.status==="publie"?"":'<label for="tr-'+esc(p.id)+'">Une remarque ?<textarea id="tr-'+esc(p.id)+'" data-td="r-'+esc(p.id)+'" maxlength="3000" style="min-height:60px">'+esc(tdraft("r-"+p.id))+'</textarea></label><div><button data-act="trsend" data-id="'+esc(p.id)+'">Envoyer la remarque</button></div>')+'</div></article>';}).join("")+'</div>':'<div class="empty"><strong>Rien de validé pour ce mois</strong><span>Les publications apparaissent ici dès que Juliana les a validées.</span></div>');
+}
+function eqSend(o,keys){var id="eq-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);o.by="equipe";o.account="zp";o.at=new Date().toISOString();
+  setDoc("equipe",id,o).then(function(){keys.forEach(function(k){delete state.tdraft[k];});if(document.activeElement)document.activeElement.blur();o.id=id;state.equipe=(state.equipe||[]).filter(function(m){return m.id!==id;}).concat([o]);toast("Envoyé à Juliana");teamRender();}).catch(err);}
+document.addEventListener("input",function(e){var k=e.target&&e.target.getAttribute&&e.target.getAttribute("data-td");if(k){(state.tdraft=state.tdraft||{})[k]=e.target.value;}});
+document.addEventListener("change",function(e){var x=e.target;if(!x||x.id!=="tm-photo"||!x.files||!x.files[0])return;var st=document.getElementById("tm-st");st.textContent="Envoi de la photo…";state.tupload=true;
+  var u=URL.createObjectURL(x.files[0]),im=new Image();
+  im.onerror=function(){state.tupload=false;st.textContent="Cette photo ne peut pas être lue. Essaie en JPG.";};
+  im.onload=function(){var r=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    c.toBlob(function(b){window.AgencyBackend.upload(b).then(function(url){state.tupload=false;(state.tdraft=state.tdraft||{}).photo=url;x.blur();teamRender();}).catch(function(){state.tupload=false;st.textContent="La photo n'est pas partie. Réessayez.";});},"image/jpeg",0.88);};
+  im.src=u;});
+function eqClick(a,t,p){
+  if(a==="tmsend"){var tx=tdraft("text").trim();if(state.tupload){toast("La photo est encore en cours d'envoi");return;}if(!tx&&!tdraft("photo")){toast("Écrivez un message");return;}t.disabled=true;var o={kind:"idee",text:tx};if(tdraft("date"))o.date=tdraft("date");if(tdraft("photo"))o.photo=tdraft("photo");eqSend(o,["text","date","photo"]);setTimeout(function(){t.disabled=false;},2500);return;}
+  if(a==="trsend"&&p){var k="r-"+p.id,rt=tdraft(k).trim();if(!rt){toast("Écrivez votre remarque");return;}t.disabled=true;eqSend({kind:"remarque",postId:p.id,text:rt},[k]);setTimeout(function(){t.disabled=false;},2500);return;}
+  var m=eqById(t.getAttribute("data-eq"));if(!m)return;
+  if(a==="eqseen"){save("equipe",m.id,{seen:true}).then(function(){toast("Marqué comme vu");}).catch(err);return;}
+  if(a==="eqopen"){var q=byId(m.postId);if(q)openSheet(q);return;}
+  if(a==="eqreply"){var r=window.prompt("Ta réponse à l'équipe Ze Pizza :",m.reply||"");if(r&&r.trim())save("equipe",m.id,{reply:r.trim(),repliedAt:new Date().toISOString(),seen:true}).then(function(){toast("Réponse envoyée");}).catch(err);return;}
+  if(a==="eqpost"){t.disabled=true;var now=new Date().toISOString(),d=m.date||addDays(ymd(new Date()),7),id="p-"+d+"-zp-"+m.id.slice(-5),im=safeUrl(m.photo);
+    var np={account:"zp",format:"Post",date:d,month:d.slice(0,7),time:"18:30",status:"a_retravailler",theme:(m.text||"Idée de l'équipe").split("\n")[0].slice(0,60),caption:"",feedback:"Prépare la légende et le visuel à partir de cette idée de l'équipe : "+(m.text||"(photo seule)"),source:"Équipe Ze Pizza",createdBy:"equipe",createdAt:now,history:[{at:m.at||now,by:"equipe",action:"idée proposée",text:m.text||""},{at:now,by:"moi",action:"transformée en publication",text:""}]};
+    if(im)np.imageUrl=im;
+    setDoc("posts",id,np).then(function(){return save("equipe",m.id,{seen:true,postId:id});}).then(function(){toast("Publication créée le "+frDate(d)+" : Claude la prépare");}).catch(err);}
+}
+
 /* ---------- rendu ---------- */
 function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","taches","reunions","fa","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
 function monthPosts(k){return state.posts.filter(function(p){return (p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});}
@@ -543,10 +609,11 @@ function render(){
   var tdn=dueTasksCount(); var ta=document.querySelector('#nav a[href="#taches"]'); if(ta)ta.innerHTML="<i>📝</i>To-do"+(tdn?'<span class="count">'+tdn+"</span>":"");
   var app=document.getElementById("app");
   if(!state.ready){return;}
+  if(state.role==="equipe"){teamRender();return;}
   if(r==="studio"){studioRender();return;}
   STU.mounted=false; stopPreview();
   var html="";
-  if(r==="calendrier")html=heroHtml()+reelsPanel()+todayTasksPanel()+agendaPanel()+questionsPanel()+viewCal();
+  if(r==="calendrier")html=heroHtml()+equipePanel()+reelsPanel()+todayTasksPanel()+agendaPanel()+questionsPanel()+viewCal();
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
@@ -680,7 +747,7 @@ function cardActions(p){
 function card(p){
   var im=imgOf(p); var reel=safeUrl(p.reelUrl);
   var fb=(p.feedback&&(p.status==="a_retravailler"||p.status==="visuel_a_retoucher"))?'<div class="fb"><b>Ta demande :</b> '+esc(p.feedback)+'</div>':"";
-  var team=p.teamFeedback?'<div class="fb" style="background:var(--fr-soft)"><b>Remarque de l\'équipe :</b> '+esc(p.teamFeedback)+'</div>':"";
+  var team=p.teamFeedback?'<div class="fb" style="background:var(--fr-soft)"><b>Remarque de l\'équipe :</b> '+esc(p.teamFeedback)+'</div>':"";team+=eqOnPost(p);
   var last=Array.isArray(p.history)&&p.history.length?p.history[p.history.length-1]:null;
   var rework=last&&last.by==="claude"&&last.action==="retravaille"?'<div class="fb" style="background:var(--accent-soft)"><b>Version retravaillée</b> '+esc(last.text||"")+'</div>':"";
   var dispo=p.template==="dispo"?'<div class="note">📅 Disponibilités '+esc(p.dispoMonth||"")+' : '+(Array.isArray(p.dispoDates)&&p.dispoDates.length?p.dispoDates.map(esc).join(", "):"calculées depuis l\'agenda des prestas")+'</div>':"";
@@ -698,7 +765,7 @@ function card(p){
   return '<article class="card"><div class="vis"'+(p.format==="Reel"?' style="aspect-ratio:9/16"':"")+'>'+media+
     '<span class="acc '+esc(p.account)+'">'+esc(ACC[p.account]?ACC[p.account].name:p.account)+'</span>'+(p.example?'<span class="ex">Exemple</span>':"")+'</div>'+strip+
     '<div class="body"><div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Sans titre")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(ST[p.status]||p.status)+'</span></div>'+
-    '<div class="meta"><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span>'+(p.source?'<span>Source : '+esc(p.source)+'</span>':"")+'</div>'+
+    '<div class="meta"><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span>'+(p.source?'<span>Source : '+esc(p.source)+'</span>':"")+'</div><div>'+byTag(p)+'</div>'+
     '<div class="cap">'+esc(p.caption||"")+'</div>'+(p.why?'<div class="why">'+esc(p.why)+'</div>':"")+dispo+rush+pmiss+team+fb+rework+'</div>'+
     '<div class="acts">'+cardActions(p)+'</div></article>';
 }
@@ -948,7 +1015,7 @@ function nlPreview(n){
   return h+(warn?'<p class="nlwarn">⚠️ '+warn+' info'+(warn>1?"s":"")+' à confirmer, surlignée'+(warn>1?"s":"")+' en jaune. Corrige-les avant de copier.</p>':"")+(nolink?'<p class="nlwarn">🔗 '+nolink+' lien'+(nolink>1?"s":"")+' vide'+(nolink>1?"s":"")+' (boutons) : renseigne tes liens dans « Liens des newsletters » en bas de la page, puis demande la correction, ou mets-les dans Brevo.</p>':"")+
     '<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><button data-act="nledit" data-nl="'+esc(n.id)+'" id="nl-editbtn">✏️ Modifier le texte</button><button class="primary" data-act="nlhsave" data-nl="'+esc(n.id)+'" id="nl-hsave" hidden>💾 Enregistrer mes modifs</button><button data-act="nlcopy" data-nl="'+esc(n.id)+'">📋 Copier l\'HTML</button><button class="ghost" data-act="nldl" data-nl="'+esc(n.id)+'">⬇️ Télécharger</button></div>'+
     '<iframe class="nlprev" id="nl-prev" sandbox="allow-same-origin" title="Aperçu de la newsletter"></iframe>'+
-    '<p class="note">'+(n.htmlBy==="juliana"?"Modifiée par toi":"Préparée par Claude")+(n.htmlAt?" le "+esc(frDate(String(n.htmlAt).slice(0,10))):"")+'. Clique sur « Modifier le texte » puis directement dans l\'aperçu pour changer un mot, une date, un horaire.</p>'+
+    '<p class="note">'+(n.htmlBy==="juliana"?"Modifiée par Juliana":"Préparée par Claude")+(n.htmlAt?" le "+esc(frDate(String(n.htmlAt).slice(0,10))):"")+'. Clique sur « Modifier le texte » puis directement dans l\'aperçu pour changer un mot, une date, un horaire.</p>'+
     '<label for="n-fix">Quelque chose ne va pas ? Dis-le à Claude<textarea id="n-fix" style="min-height:50px" placeholder="Ex. : le 31 on ferme à 21h, enlève le bloc Uber Eats…">'+esc(n.genStatus==="a_corriger"?n.fixNote||"":"")+'</textarea></label><button data-act="nlfix" data-nl="'+esc(n.id)+'">🔁 Demander la correction</button>';
 }
 function nlFill(n){var f=document.getElementById("nl-prev");if(f&&n&&n.html)f.srcdoc=n.html;}
@@ -1253,7 +1320,7 @@ function openSheet(p){
     '<label for="e-hint">Visuel ou montage souhaité (photo, rushs, texte à l\'écran…)<input id="e-hint" value="'+esc(p.photoHint||"")+'"></label>'+
     (isNew?"":'<label for="e-fb">Demande d\'amélioration pour Claude<textarea id="e-fb" style="min-height:70px" placeholder="Ex. : plus court, mettre la Tartuffo en avant, autre photo…">'+esc(p.status==="a_retravailler"?p.feedback||"":"")+'</textarea></label>')+
     '<div class="row"><button class="primary" data-act="saveedit" data-id="'+esc(isNew?"":p.id)+'">Enregistrer</button>'+(isNew?"":'<button data-act="sendrework" data-id="'+esc(p.id)+'">Envoyer en retouche</button><div class="spacer"></div><button class="ghost" data-act="del" data-id="'+esc(p.id)+'">Supprimer</button>')+'</div>'+
-    (Array.isArray(p.history)&&p.history.length?'<details><summary class="note">Historique</summary><ul class="note">'+p.history.slice().reverse().map(function(h){return '<li>'+esc(String(h.at||"").slice(0,16).replace("T"," "))+' · '+(h.by==="claude"?"Claude":"moi")+' · '+esc(h.action)+(h.text?" — "+esc(h.text):"")+'</li>';}).join("")+'</ul></details>':"")+
+    (Array.isArray(p.history)&&p.history.length?'<details><summary class="note">Historique</summary><ul class="note">'+p.history.slice().reverse().map(function(h){return '<li>'+esc(String(h.at||"").slice(0,16).replace("T"," "))+' · '+esc(whoName(h.by))+' · '+esc(h.action)+(h.text?" — "+esc(h.text):"")+'</li>';}).join("")+'</ul></details>':"")+
   '</div></div>';
   el.hidden=false;
 }
@@ -1373,6 +1440,8 @@ document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-act]"); if(!t)return;
   var a=t.getAttribute("data-act"), id=t.getAttribute("data-id"), p=id?byId(id):null;
   if(a.indexOf("stu")===0){studioClick(a,t);return;}
+  if(/^(tmsend|trsend|eq(seen|open|reply|post))$/.test(a)){eqClick(a,t,p);return;}
+  if(state.role==="equipe"&&["zoom","unzoom","galnav","month"].indexOf(a)<0)return;
   if(a==="qsend"){var q=qById(id);if(q)sendQuestion(t,q);return;}
   if(a==="qskip"){save("questions",id,{status:"ignore",skippedAt:new Date().toISOString()}).then(function(){toast("Question écartée");}).catch(err);return;}
   if(a==="zoom"){var src=safeUrl(t.getAttribute("data-src"));if(src){var zp=byId(t.getAttribute("data-id")||"");var all=zp?previewOf(zp).urls:[];if(all.indexOf(src)<0)all=[src];var zi=all.indexOf(src);var z=document.createElement("div");z.className="lightbox";z.setAttribute("data-act","unzoom");

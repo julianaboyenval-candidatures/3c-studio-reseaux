@@ -390,7 +390,12 @@ label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
 .todo b{font-family:var(--display);font-size:30px;font-weight:600;line-height:1}
 .todo span{font-size:12px;color:var(--muted);font-weight:600}
 .todo a.hot b{color:var(--accent)}
-body.team #nav,body.team #switch{display:none}
+body.team #nav{display:none}
+.chat{display:grid;gap:10px;max-height:60vh;overflow:auto;padding:6px 2px 14px}
+.bub{max-width:min(78%,560px);justify-self:start;background:var(--bg2);border-radius:18px 18px 18px 5px;padding:10px 14px}
+.bub.me{justify-self:end;background:var(--accent-soft);border-radius:18px 18px 5px 18px}
+.bub b{font-size:12px;color:var(--accent)}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub .note{font-size:11.5px}
+.ttabs{margin:14px 0}
 .bytag{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--bg2);color:var(--muted)}
 .bytag.equipe{background:var(--accent-soft);color:var(--accent)}
 .tmsg{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
@@ -409,6 +414,7 @@ body.team #nav,body.team #switch{display:none}
     <a href="#calendrier"><i>🏠</i>Tableau de bord</a>
     <a href="#valider"><i>✅</i>À valider</a>
     <a href="#taches"><i>📝</i>To-do</a>
+    <a href="#messages"><i>💬</i>Messages équipe</a>
     <a href="#reunions"><i>🗒</i>Comptes rendus</a>
     <div class="nlab">Création</div>
     <a href="#pizzas"><i>🍕</i>Pizzas du moment</a>
@@ -505,6 +511,8 @@ function save(col,id,data){
   pending[key]=p; return p;
 }
 function setDoc(col,id,data){if(!state.db)return Promise.reject(new Error("Base indisponible"));return state.db.collection(col).doc(id).set(data);}
+/* le robot passe une fois par jour, vers 8h40 */
+function nextPass(){var d=new Date();return (d.getHours()*60+d.getMinutes()<520?"ce matin":"demain matin")+" vers 8h40";}
 function hist(p,action,text){var h=Array.isArray(p.history)?p.history.slice(-30):[];h.push({at:new Date().toISOString(),by:"moi",action:action,text:text||""});return h;}
 
 function boot(){
@@ -515,7 +523,7 @@ function boot(){
     if(!db){document.getElementById("conn").textContent="Base non disponible (connecte-toi à claude.ai)";state.ready=true;render();return;}
     state.db=db; document.getElementById("conn").textContent="";
     var loaded=0;function done(){loaded++;if(loaded>=1){state.ready=true;}render();}
-    if(window.AgencyBackend&&window.AgencyBackend.role)window.AgencyBackend.role().then(function(r){state.role=r;document.body.classList.toggle("team",r==="equipe");if(r==="equipe")state.month=monthKey(new Date());if(r==="aucun")document.getElementById("conn").textContent="Ce compte n'est pas encore activé : demande à Juliana.";render();});
+    if(window.AgencyBackend&&window.AgencyBackend.role)window.AgencyBackend.role().then(function(r){state.role=r;document.body.classList.toggle("team",r==="equipe");if(r==="equipe"){state.month=monthKey(new Date());state.filter={zp:true,fr:true};}if(r==="aucun")document.getElementById("conn").textContent="Ce compte n'est pas encore activé : demande à Juliana.";render();});
     db.collection("equipe").onSnapshot(function(s){state.equipe=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});render();},onErr);
     db.collection("posts").onSnapshot(function(s){state.posts=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});done();},onErr);
     db.collection("months").onSnapshot(function(s){var m={};s.docs.forEach(function(d){m[d.id]=d.data()||{};});state.months=m;render();},onErr);
@@ -544,35 +552,55 @@ function stamp(at){var d=new Date(at||"");return isNaN(d)?"":frDate(ymd(d))+" à
 function eqById(id){return (state.equipe||[]).filter(function(m){return m.id===id;})[0]||null;}
 function eqSort(l){return l.slice().sort(function(a,b){return String(b.at||"").localeCompare(String(a.at||""));});}
 function eqBody(m){var po=m.postId?byId(m.postId):null;var im=safeUrl(m.photo);
-  return '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="bytag equipe">Équipe Ze Pizza</span><b>'+(m.kind==="remarque"?"💬 Remarque"+(po?" sur « "+esc(po.theme||"")+" »":""):"💡 Idée de publication")+'</b><span class="note">'+esc(stamp(m.at))+(m.date?" · souhaitée le "+esc(frDate(m.date)):"")+'</span></div><p>'+esc(m.text||"")+'</p>'+
+  return '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="bytag equipe">Équipe Ze Pizza</span><b>'+(m.kind==="remarque"?"💬 Commentaire"+(po?" sur « "+esc(po.theme||"")+" »":""):"💡 Idée de publication")+'</b><span class="note">'+(m.account==="fr"?"F&amp;R":"Ze Pizza")+' · '+esc(stamp(m.at))+(m.date?" · souhaitée le "+esc(frDate(m.date)):"")+'</span></div><p>'+esc(m.text||"")+'</p>'+
     (im?'<button data-act="zoom" data-src="'+esc(im)+'" style="all:unset;cursor:zoom-in" aria-label="Agrandir la photo"><img alt="Photo envoyée par l\'équipe" src="'+esc(im)+'"></button>':"")+
     (m.reply?'<p><span class="bytag">Juliana</span> '+esc(m.reply)+'</p>':"");}
-function equipePanel(){var l=eqSort((state.equipe||[]).filter(function(m){return !m.seen;}));if(!l.length||state.filter.zp===false)return "";
-  return '<section class="panel" style="margin-bottom:16px"><h3>👋 Ajouté par l\'équipe Ze Pizza <span class="pill s-propose">'+l.length+'</span></h3>'+l.map(function(m){var po=m.postId?byId(m.postId):null;
+function equipePanel(){var l=eqSort((state.equipe||[]).filter(function(m){return !m.seen&&m.kind!=="chat"&&state.filter[m.account||"zp"]!==false;})),cn=chatNew();if(!l.length&&!cn)return "";
+  return '<section class="panel" style="margin-bottom:16px"><h3>👋 Ajouté par l\'équipe Ze Pizza <span class="pill s-propose">'+(l.length+cn)+'</span></h3>'+(cn?'<div class="tmsg"><div class="row"><b>💬 '+cn+' nouveau'+(cn>1?"x":"")+' message'+(cn>1?"s":"")+' dans le chat</b><a href="#messages">Ouvrir le chat</a></div></div>':"")+l.map(function(m){var po=m.postId?byId(m.postId):null;
     return '<div class="tmsg">'+eqBody(m)+'<div class="row" style="flex-wrap:wrap;gap:8px">'+(m.kind==="remarque"?(po?'<button data-act="eqopen" data-eq="'+esc(m.id)+'">Voir la publication</button>':""):'<button class="ok" data-act="eqpost" data-eq="'+esc(m.id)+'">En faire une publication</button>')+
       '<button data-act="eqreply" data-eq="'+esc(m.id)+'">Répondre</button><button class="ghost" data-act="eqseen" data-eq="'+esc(m.id)+'">✓ Vu</button></div></div>';}).join("")+'</section>';}
 function eqOnPost(p){return eqSort((state.equipe||[]).filter(function(m){return m.postId===p.id;})).map(function(m){return '<div class="fb" style="background:var(--accent-soft)"><b>Équipe Ze Pizza :</b> '+esc(m.text||"")+(m.reply?'<br><b>Juliana :</b> '+esc(m.reply):"")+'</div>';}).join("");}
 var TST={valide:"Visuel en préparation",visuel_a_retoucher:"Visuel en préparation",visuel_pret:"Visuel en préparation",pret:"Programmé",publie:"Publié"};
 function tdraft(k){return (state.tdraft=state.tdraft||{})[k]||"";}
-function teamRender(){
-  var app=document.getElementById("app"),ae=document.activeElement;
-  if(ae&&app.contains(ae)&&/^(TEXTAREA|INPUT)$/.test(ae.tagName)&&app.querySelector(".tform"))return;
-  var k=state.month,ph=safeUrl(tdraft("photo"));
-  var l=state.posts.filter(function(p){return p.account==="zp"&&TST[p.status]&&!p.example&&(p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
-  var mine=eqSort((state.equipe||[]).filter(function(m){return m.kind!=="remarque";}));
-  app.innerHTML='<h1>Bonjour l\'équipe Ze Pizza 🍕</h1><p class="note">Voici les publications prévues par Juliana. Vous pouvez proposer une idée, envoyer une photo ou laisser une remarque.</p>'+
-    '<section class="panel tform" style="margin:16px 0"><h3>💡 Proposer une idée ou une info</h3><label for="tm-text">Votre message<textarea id="tm-text" data-td="text" maxlength="3000" style="min-height:90px" placeholder="Ex. : on a une nouvelle recette, un événement samedi…">'+esc(tdraft("text"))+'</textarea></label>'+
+/* garde le champ en cours de saisie quand l'écran se met à jour */
+function keepFocus(fn){var e=document.activeElement,id=e&&e.getAttribute&&e.getAttribute("data-td")?e.id:"",a=0,z=0;if(id){try{a=e.selectionStart;z=e.selectionEnd;}catch(x){}}
+  fn();if(id){var n=document.getElementById(id);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(a,z);}catch(x){}}}}
+/* chat */
+function chatList(){return (state.equipe||[]).filter(function(m){return m.kind==="chat";}).sort(function(a,b){return String(a.at||"").localeCompare(String(b.at||""));});}
+function chatReadAt(){try{return localStorage.getItem("3c.chatlu")||"";}catch(e){return "";}}
+function chatNew(){var eq=state.role==="equipe",lu=eq?chatReadAt():"";return chatList().filter(function(m){return eq?m.by!=="equipe"&&String(m.at)>lu:m.by==="equipe"&&!m.seen;}).length;}
+function chatSeen(){if(document.visibilityState!=="visible")return;
+  if(state.role==="equipe"){var l=chatList();if(l.length)try{localStorage.setItem("3c.chatlu",l[l.length-1].at);}catch(e){}return;}
+  if(state.role!=="owner")return;
+  chatList().forEach(function(m){if(m.by==="equipe"&&!m.seen){m.seen=true;save("equipe",m.id,{seen:true}).catch(function(){m.seen=false;});}});}
+function chatEnd(){var c=document.querySelector(".chat");if(c)c.scrollTop=c.scrollHeight;}
+function chatHtml(){var me=state.role==="equipe"?"equipe":"juliana",l=chatList().slice(-200);
+  return '<section class="panel tform"><div class="chat" aria-live="polite">'+(l.length?l.map(function(m){return '<div class="bub'+(m.by===me?" me":"")+'"><b>'+whoName(m.by)+'</b><p>'+esc(m.text||"")+'</p><span class="note">'+esc(stamp(m.at))+(m.by==="equipe"&&m.seen?" · vu":"")+'</span></div>';}).join(""):'<div class="empty"><strong>Aucun message pour le moment</strong><span>'+(me==="equipe"?"Posez une question ou envoyez une info à Juliana.":"Demande une info à l\'équipe : elle la verra dans son espace.")+'</span></div>')+'</div>'+
+    '<label for="ch-text">Message<textarea id="ch-text" data-td="chat" maxlength="3000" style="min-height:64px">'+esc(tdraft("chat"))+'</textarea></label><div><button class="primary" data-act="chatsend">Envoyer</button></div></section>';}
+function viewMessages(){return '<h1>Messages avec l\'équipe Ze Pizza</h1><p class="note" style="margin-bottom:16px">Seulement toi et l\'équipe voyez ce chat.</p>'+chatHtml();}
+function teamCards(k){
+  var l=visible(state.posts).filter(function(p){return TST[p.status]&&!p.example&&(p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});
+  return '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button></div>'+
+    (l.length?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+(TST[p.status]==="Visuel en préparation"?'<div class="empty"><span>Visuel en préparation</span></div>':galHtml(p,false))+
+      '<div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Publication")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(TST[p.status])+'</span></div><div class="meta"><b>'+(p.account==="fr"?"Fourchette &amp; Roulette":"Ze Pizza")+'</b><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span></div><div><span class="bytag'+(p.createdBy==="equipe"?' equipe">Idée de l\'équipe Ze Pizza':'">Prévu par Juliana')+'</span></div><div class="cap" style="max-height:none">'+esc(p.caption||"")+'</div>'+eqOnPost(p)+
+      '<label for="tr-'+esc(p.id)+'">Votre commentaire<textarea id="tr-'+esc(p.id)+'" data-td="r-'+esc(p.id)+'" maxlength="3000" style="min-height:60px">'+esc(tdraft("r-"+p.id))+'</textarea></label><div><button data-act="trsend" data-id="'+esc(p.id)+'">Envoyer le commentaire</button></div></div></article>';}).join("")+'</div>':'<div class="empty"><strong>Rien de prévu pour ce mois</strong><span>Les publications apparaissent ici dès que Juliana les a validées.</span></div>');}
+function teamAdd(){var ph=safeUrl(tdraft("photo")),ac=tdraft("acc")||(state.filter.zp===false?"fr":"zp"),mine=eqSort((state.equipe||[]).filter(function(m){return m.kind==="idee";}));
+  return '<section class="panel tform" style="margin-bottom:16px"><h3>➕ Ajouter une idée, une info ou une photo</h3><label for="tm-acc">Pour<select id="tm-acc" data-td="acc"><option value="zp"'+(ac==="zp"?" selected":"")+'>Ze Pizza</option><option value="fr"'+(ac==="fr"?" selected":"")+'>Fourchette &amp; Roulette</option></select></label><label for="tm-text">Votre message<textarea id="tm-text" data-td="text" maxlength="3000" style="min-height:90px" placeholder="Ex. : on a une nouvelle recette, un événement samedi…">'+esc(tdraft("text"))+'</textarea></label>'+
     '<div class="grid2"><label for="tm-date">Date souhaitée (facultatif)<input id="tm-date" type="date" data-td="date" value="'+esc(tdraft("date"))+'"></label><label for="tm-photo">Photo (facultatif)<input id="tm-photo" type="file" accept="image/*"></label></div>'+
     '<span class="note" id="tm-st">'+(ph?"Photo ajoutée ✓":"")+'</span>'+(ph?'<img alt="Photo ajoutée" src="'+esc(ph)+'" style="max-width:160px;border-radius:12px">':"")+
     '<div><button class="primary" data-act="tmsend">Envoyer à Juliana</button></div></section>'+
-    (mine.length?'<section class="panel" style="margin-bottom:16px"><h3>Vos messages</h3>'+mine.slice(0,10).map(function(m){return '<div class="tmsg">'+eqBody(m)+(m.reply?"":'<span class="note">'+(m.seen?"✓ Vu par Juliana":"Envoyé")+'</span>')+'</div>';}).join("")+'</section>':"")+
-    '<div class="monthbar"><button class="ghost" data-act="month" data-d="-1" aria-label="Mois précédent">←</button><h1>'+esc(monthLabel(k).replace(/^./,function(c){return c.toUpperCase();}))+'</h1><button class="ghost" data-act="month" data-d="1" aria-label="Mois suivant">→</button></div>'+
-    (l.length?'<div class="cards">'+l.map(function(p){return '<article class="card"><div class="body">'+(TST[p.status]==="Visuel en préparation"?'<div class="empty"><span>Visuel en préparation</span></div>':galHtml(p,false))+
-      '<div class="row" style="justify-content:space-between"><h3>'+esc(p.theme||"Publication")+'</h3><span class="pill s-'+esc(p.status)+'">'+esc(TST[p.status])+'</span></div><div class="meta"><span>'+esc(frDate(p.date))+(p.time?" · "+esc(p.time):"")+'</span><span>'+esc(p.format||"Post")+'</span></div><div><span class="bytag'+(p.createdBy==="equipe"?' equipe">Idée de l\'équipe Ze Pizza':'">Validé par Juliana')+'</span></div><div class="cap" style="max-height:none">'+esc(p.caption||"")+'</div>'+eqOnPost(p)+
-      (p.status==="publie"?"":'<label for="tr-'+esc(p.id)+'">Une remarque ?<textarea id="tr-'+esc(p.id)+'" data-td="r-'+esc(p.id)+'" maxlength="3000" style="min-height:60px">'+esc(tdraft("r-"+p.id))+'</textarea></label><div><button data-act="trsend" data-id="'+esc(p.id)+'">Envoyer la remarque</button></div>')+'</div></article>';}).join("")+'</div>':'<div class="empty"><strong>Rien de validé pour ce mois</strong><span>Les publications apparaissent ici dès que Juliana les a validées.</span></div>');
+    (mine.length?'<section class="panel"><h3>Déjà envoyé</h3>'+mine.slice(0,20).map(function(m){return '<div class="tmsg">'+eqBody(m)+(m.reply?"":'<span class="note">'+(m.seen?"✓ Vu par Juliana":"Envoyé")+'</span>')+'</div>';}).join("")+'</section>':"");}
+function teamRender(){
+  var app=document.getElementById("app"),ae=document.activeElement,tab=state.ttab||"plan",n=chatNew();
+  if(tab==="add"&&(state.tupload||(ae&&/^tm-(date|photo|acc)$/.test(ae.id||""))))return;
+  var html='<h1>Bonjour l\'équipe Ze Pizza 🍕</h1><p class="note">Ici, vous voyez ce que Juliana a prévu. Vous pouvez commenter, ajouter une idée et discuter avec elle.</p>'+
+    '<div class="seg3 ttabs" role="group" aria-label="Rubriques">'+[["plan","📅 Prévu"],["add","➕ Ajouter"],["chat","💬 Chat"+(n&&tab!=="chat"?" ("+n+")":"")]].map(function(v){return '<button data-act="ttab" data-v="'+v[0]+'" aria-pressed="'+(tab===v[0])+'">'+v[1]+'</button>';}).join("")+'</div>'+
+    (tab==="chat"?chatHtml():tab==="add"?teamAdd():teamCards(state.month));
+  keepFocus(function(){app.innerHTML=html;});
+  if(tab==="chat"){chatEnd();chatSeen();}
 }
-function eqSend(o,keys){var id="eq-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);o.by="equipe";o.account="zp";o.at=new Date().toISOString();
-  setDoc("equipe",id,o).then(function(){keys.forEach(function(k){delete state.tdraft[k];});if(document.activeElement)document.activeElement.blur();o.id=id;state.equipe=(state.equipe||[]).filter(function(m){return m.id!==id;}).concat([o]);toast("Envoyé à Juliana");teamRender();}).catch(err);}
+function eqSend(o,keys){var id="eq-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);o.by=o.by||"equipe";o.account=o.account||"zp";o.at=new Date().toISOString();
+  setDoc("equipe",id,o).then(function(){keys.forEach(function(k){delete state.tdraft[k];});if(document.activeElement)document.activeElement.blur();o.id=id;state.equipe=(state.equipe||[]).filter(function(m){return m.id!==id;}).concat([o]);toast(o.by==="equipe"?"Envoyé à Juliana":"Envoyé à l'équipe");render();}).catch(err);}
 document.addEventListener("input",function(e){var k=e.target&&e.target.getAttribute&&e.target.getAttribute("data-td");if(k){(state.tdraft=state.tdraft||{})[k]=e.target.value;}});
 document.addEventListener("change",function(e){var x=e.target;if(!x||x.id!=="tm-photo"||!x.files||!x.files[0])return;var st=document.getElementById("tm-st");st.textContent="Envoi de la photo…";state.tupload=true;
   var u=URL.createObjectURL(x.files[0]),im=new Image();
@@ -581,20 +609,22 @@ document.addEventListener("change",function(e){var x=e.target;if(!x||x.id!=="tm-
     c.toBlob(function(b){window.AgencyBackend.upload(b).then(function(url){state.tupload=false;(state.tdraft=state.tdraft||{}).photo=url;x.blur();teamRender();}).catch(function(){state.tupload=false;st.textContent="La photo n'est pas partie. Réessayez.";});},"image/jpeg",0.88);};
   im.src=u;});
 function eqClick(a,t,p){
-  if(a==="tmsend"){var tx=tdraft("text").trim();if(state.tupload){toast("La photo est encore en cours d'envoi");return;}if(!tx&&!tdraft("photo")){toast("Écrivez un message");return;}t.disabled=true;var o={kind:"idee",text:tx};if(tdraft("date"))o.date=tdraft("date");if(tdraft("photo"))o.photo=tdraft("photo");eqSend(o,["text","date","photo"]);setTimeout(function(){t.disabled=false;},2500);return;}
-  if(a==="trsend"&&p){var k="r-"+p.id,rt=tdraft(k).trim();if(!rt){toast("Écrivez votre remarque");return;}t.disabled=true;eqSend({kind:"remarque",postId:p.id,text:rt},[k]);setTimeout(function(){t.disabled=false;},2500);return;}
+  if(a==="ttab"){state.ttab=t.getAttribute("data-v");render();return;}
+  if(a==="chatsend"){var ct=tdraft("chat").trim();if(!ct){toast("Écris un message");return;}t.disabled=true;var co={kind:"chat",text:ct};if(state.role!=="equipe")co.by="juliana";eqSend(co,["chat"]);setTimeout(function(){t.disabled=false;},2500);return;}
+  if(a==="tmsend"){var tx=tdraft("text").trim();if(state.tupload){toast("La photo est encore en cours d'envoi");return;}if(!tx&&!tdraft("photo")){toast("Écrivez un message");return;}t.disabled=true;var o={kind:"idee",text:tx,account:tdraft("acc")||(state.filter.zp===false?"fr":"zp")};if(tdraft("date"))o.date=tdraft("date");if(tdraft("photo"))o.photo=tdraft("photo");eqSend(o,["text","date","photo"]);setTimeout(function(){t.disabled=false;},2500);return;}
+  if(a==="trsend"&&p){var k="r-"+p.id,rt=tdraft(k).trim();if(!rt){toast("Écrivez votre remarque");return;}t.disabled=true;eqSend({kind:"remarque",postId:p.id,account:p.account,text:rt},[k]);setTimeout(function(){t.disabled=false;},2500);return;}
   var m=eqById(t.getAttribute("data-eq"));if(!m)return;
   if(a==="eqseen"){save("equipe",m.id,{seen:true}).then(function(){toast("Marqué comme vu");}).catch(err);return;}
   if(a==="eqopen"){var q=byId(m.postId);if(q)openSheet(q);return;}
   if(a==="eqreply"){var r=window.prompt("Ta réponse à l'équipe Ze Pizza :",m.reply||"");if(r&&r.trim())save("equipe",m.id,{reply:r.trim(),repliedAt:new Date().toISOString(),seen:true}).then(function(){toast("Réponse envoyée");}).catch(err);return;}
-  if(a==="eqpost"){t.disabled=true;var now=new Date().toISOString(),d=m.date||addDays(ymd(new Date()),7),id="p-"+d+"-zp-"+m.id.slice(-5),im=safeUrl(m.photo);
-    var np={account:"zp",format:"Post",date:d,month:d.slice(0,7),time:"18:30",status:"a_retravailler",theme:(m.text||"Idée de l'équipe").split("\n")[0].slice(0,60),caption:"",feedback:"Prépare la légende et le visuel à partir de cette idée de l'équipe : "+(m.text||"(photo seule)"),source:"Équipe Ze Pizza",createdBy:"equipe",createdAt:now,history:[{at:m.at||now,by:"equipe",action:"idée proposée",text:m.text||""},{at:now,by:"moi",action:"transformée en publication",text:""}]};
+  if(a==="eqpost"){t.disabled=true;var now=new Date().toISOString(),d=m.date||addDays(ymd(new Date()),7),ac=m.account==="fr"?"fr":"zp",id="p-"+d+"-"+ac+"-"+m.id.slice(-5),im=safeUrl(m.photo);
+    var np={account:ac,format:"Post",date:d,month:d.slice(0,7),time:ac==="fr"?"12:00":"18:30",status:"a_retravailler",theme:(m.text||"Idée de l'équipe").split("\n")[0].slice(0,60),caption:"",feedback:"Prépare la légende et le visuel à partir de cette idée de l'équipe : "+(m.text||"(photo seule)"),source:"Équipe Ze Pizza",createdBy:"equipe",createdAt:now,history:[{at:m.at||now,by:"equipe",action:"idée proposée",text:m.text||""},{at:now,by:"moi",action:"transformée en publication",text:""}]};
     if(im)np.imageUrl=im;
     setDoc("posts",id,np).then(function(){return save("equipe",m.id,{seen:true,postId:id});}).then(function(){toast("Publication créée le "+frDate(d)+" : Claude la prépare");}).catch(err);}
 }
 
 /* ---------- rendu ---------- */
-function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","taches","reunions","fa","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
+function route(){var h=(location.hash||"").replace("#","");return ["calendrier","valider","messages","taches","reunions","fa","pizzas","newsletters","studio","infos","photos","reglages"].indexOf(h)>=0?h:"calendrier";}
 function monthPosts(k){return state.posts.filter(function(p){return (p.month||String(p.date||"").slice(0,7))===k;}).sort(function(a,b){return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));});}
 function visible(list){return list.filter(function(p){return state.filter[p.account]!==false;});}
 
@@ -607,6 +637,7 @@ function render(){
   var sw=document.getElementById("switch"); if(sw)sw.innerHTML=switchHtml();
   var va=document.querySelector('#nav a[href="#valider"]'); va.innerHTML="<i>✅</i>À valider"+(todo?'<span class="count">'+todo+"</span>":"");
   var tdn=dueTasksCount(); var ta=document.querySelector('#nav a[href="#taches"]'); if(ta)ta.innerHTML="<i>📝</i>To-do"+(tdn?'<span class="count">'+tdn+"</span>":"");
+  var ma=document.querySelector('#nav a[href="#messages"]'),mn=chatNew();if(ma)ma.innerHTML="<i>💬</i>Messages équipe"+(mn?'<span class="count">'+mn+"</span>":"");
   var app=document.getElementById("app");
   if(!state.ready){return;}
   if(state.role==="equipe"){teamRender();return;}
@@ -617,13 +648,14 @@ function render(){
   else if(r==="valider")html=questionsPanel()+viewValider();
   else if(r==="infos")html=viewInfos();
   else if(r==="pizzas")html=viewPizzas();
+  else if(r==="messages")html=viewMessages();
   else if(r==="taches")html=viewTodo();
   else if(r==="reunions")html=viewMeetings();
   else if(r==="fa")html=viewFA();
   else if(r==="newsletters")html=viewNewsletters();
   else if(r==="photos")html=viewPhotos();
   else html=viewReglages();
-  app.innerHTML=html;
+  if(r==="messages"){keepFocus(function(){app.innerHTML=html;});chatEnd();chatSeen();}else app.innerHTML=html;
 }
 
 function stepsBar(k){
@@ -735,10 +767,10 @@ function cardActions(p){
   if((s==="propose"||s==="a_retravailler")&&priceMissing(p))
     return '<button disabled title="Le prix de la pizza manque">⏳ Prix manquant</button>'+b("rework","À retravailler")+b("open","Modifier")+b("refuser","Refuser","ghost");
   if(s==="propose"||s==="a_retravailler"||s==="refuse")
-    return b("valider","Valider","ok")+b("rework","À retravailler")+b("open","Modifier")+(s!=="refuse"?b("refuser","Refuser","ghost"):"");
+    return (s==="a_retravailler"?'<span class="note" style="width:100%">⏳ Demande reçue : Claude s\'en occupe '+nextPass()+'</span>':"")+b("valider","Valider","ok")+b("rework","À retravailler")+b("open","Modifier")+(s!=="refuse"?b("refuser","Refuser","ghost"):"");
   if(s==="valide")return b("devalider","Annuler la validation")+b("open","Modifier");
   if(s==="visuel_pret")return b("review",p.format==="Reel"?"▶︎ Revoir et commenter":"🔍 Revoir et commenter","ok")+b("vok",p.format==="Reel"?"Valider le montage":"Valider le visuel")+b("open","Modifier");
-  if(s==="visuel_a_retoucher")return '<span class="note">Claude retouche au prochain passage</span>'+b("open","Modifier");
+  if(s==="visuel_a_retoucher")return '<span class="note">⏳ Demande reçue : Claude s\'en occupe '+nextPass()+'</span>'+b("open","Modifier");
   if(s==="pret"&&p.format==="Reel")return '<span class="note">📲 À poster toi-même sur Insta le '+esc(frDate(p.date))+(p.time?" vers "+esc(p.time):"")+' (pour ajouter un son Insta)</span>'+reelBtns(p)+b("devalider2","Retenir")+b("open","Modifier");
   if(s==="pret")return '<span class="note">🚀 Part tout seul le '+esc(frDate(p.date))+(p.time?" à "+esc(p.time):"")+'</span>'+b("devalider2","Retenir")+b("open","Modifier");
   if(s==="erreur")return '<div class="fb" style="background:var(--bad-soft);width:100%"><b>Publication impossible :</b> '+esc(p.error||"")+'</div>'+b("retry","Réessayer","ok")+b("open","Modifier")+b("publie","Je l\'ai publié à la main");
@@ -1299,7 +1331,7 @@ function rvSend(p){var gen=val("rv-gen").trim();var ta=document.getElementById("
   var lines=RV.notes.map(function(n){return (n.t!=null?"À "+fmtT(n.t)+" — ":"")+n.text;});if(gen)lines.push("Général — "+gen);
   var fb=lines.join("\n");var ns=p.status==="propose"?"a_retravailler":"visuel_a_retoucher";
   save("posts",p.id,{status:ns,feedback:fb,reviewNotes:RV.notes.concat(gen?[{t:null,text:gen,general:true}]:[]),reviewAt:new Date().toISOString(),history:hist(p,ns,fb)}).then(function(){
-    try{localStorage.removeItem(rvDraftKey(p.id));}catch(e){}closeSheet();toast("Retouches envoyées à Claude ("+lines.length+")");}).catch(err);}
+    try{localStorage.removeItem(rvDraftKey(p.id));}catch(e){}closeSheet();toast("Retouches envoyées : prêtes "+nextPass());}).catch(err);}
 
 function openSheet(p){
   var isNew=!p; p=p||{account:"zp",date:state.month+"-01",time:"18:30",format:"Post",status:"propose",theme:"",caption:""};
@@ -1440,8 +1472,8 @@ document.addEventListener("click",function(ev){
   var t=ev.target.closest("[data-act]"); if(!t)return;
   var a=t.getAttribute("data-act"), id=t.getAttribute("data-id"), p=id?byId(id):null;
   if(a.indexOf("stu")===0){studioClick(a,t);return;}
-  if(/^(tmsend|trsend|eq(seen|open|reply|post))$/.test(a)){eqClick(a,t,p);return;}
-  if(state.role==="equipe"&&["zoom","unzoom","galnav","month"].indexOf(a)<0)return;
+  if(/^(tmsend|trsend|ttab|chatsend|eq(seen|open|reply|post))$/.test(a)){eqClick(a,t,p);return;}
+  if(state.role==="equipe"&&["zoom","unzoom","galnav","month","acct"].indexOf(a)<0)return;
   if(a==="qsend"){var q=qById(id);if(q)sendQuestion(t,q);return;}
   if(a==="qskip"){save("questions",id,{status:"ignore",skippedAt:new Date().toISOString()}).then(function(){toast("Question écartée");}).catch(err);return;}
   if(a==="zoom"){var src=safeUrl(t.getAttribute("data-src"));if(src){var zp=byId(t.getAttribute("data-id")||"");var all=zp?previewOf(zp).urls:[];if(all.indexOf(src)<0)all=[src];var zi=all.indexOf(src);var z=document.createElement("div");z.className="lightbox";z.setAttribute("data-act","unzoom");
@@ -1499,7 +1531,7 @@ document.addEventListener("click",function(ev){
   if(a==="sendrework"&&p){var fb=val("e-fb").trim();if(!fb){toast("Écris ce qu'il faut changer");return;}
     var vis=["visuel_pret","pret","visuel_a_retoucher"].indexOf(p.status)>=0;
     var ns=vis?"visuel_a_retoucher":"a_retravailler";
-    save("posts",p.id,{status:ns,feedback:fb,history:hist(p,ns,fb)}).then(function(){closeSheet();toast("Envoyé en retouche à Claude");}).catch(err);return;}
+    save("posts",p.id,{status:ns,feedback:fb,history:hist(p,ns,fb)}).then(function(){closeSheet();toast("Envoyé en retouche : prêt "+nextPass());}).catch(err);return;}
   if(a==="del"&&p){if(t.getAttribute("data-confirm")!=="1"){t.setAttribute("data-confirm","1");t.textContent="Confirmer la suppression";return;}
     state.db.collection("posts").doc(p.id).delete().then(function(){closeSheet();toast("Supprimée");}).catch(err);return;}
   if(a==="savesettings"){var s={to:val("s-to").trim(),cc:val("s-cc").trim(),signature:val("s-sig"),driveFolder:val("s-df").trim(),proposeDay:+val("s-pd")||10,validateDay:+val("s-vd")||15,rhythmZp:+val("s-rz")||0,rhythmFr:+val("s-rf")||0,slotsZp:val("s-sz"),slotsFr:val("s-sf")};

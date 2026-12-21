@@ -9,6 +9,7 @@ Juliana, jeton utilisateur qui gère les deux Pages). Ne jamais afficher ces val
 
   publish.py          publie ce qui est dû
   publish.py --test   vérifie l'accès Meta aux deux comptes et liste ce qui serait publié, sans rien publier
+                      (met quand même à jour la liste « déjà publié » de l'appli)
 """
 import datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request, zoneinfo
 
@@ -117,6 +118,45 @@ def pret(p):
     return bool(p.get("visualUrl")) and str(p["visualUrl"]).startswith("https://")
 
 
+def lire_publies(acc, posts, anciens, now):
+    """Lit ce qui est déjà en ligne (par l'appli ou à la main). Lecture seule côté Meta. Renvoie {acc: doc}."""
+    connus = {str(p[k]) for p in posts.values() for k in ("igId", "fbId") if p.get(k) and p[k] != "-"}
+    limite = (now - datetime.timedelta(days=60)).isoformat()
+    out = {}
+    for k, a in acc.items():
+        items, soucis = [], []
+
+        def lire(reseau, chemin, champs, limit):
+            try:
+                return graph("GET", chemin, a["token"], fields=champs, limit=limit).get("data", [])
+            except Exception as e:
+                soucis.append(f"{reseau} : {str(e)[:200]}")
+                return None
+        ig = lire("Instagram", f"{a['ig_id']}/media", "id,caption,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url", "40") if a.get("ig_id") else []
+        st = lire("Stories Instagram", f"{a['ig_id']}/stories", "id,caption,media_type,permalink,timestamp,media_url,thumbnail_url", "40") if a.get("ig_id") else []
+        fb = lire("Facebook", f"{a['page_id']}/published_posts", "id,message,created_time,permalink_url,full_picture", "40")
+        for x, story in [(m, False) for m in ig or []] + [(m, True) for m in st or []]:
+            video = x.get("media_type") == "VIDEO"
+            items.append({"id": x["id"], "ou": "instagram", "type": "Story" if story else "Reel" if video else "Carrousel" if x.get("media_type") == "CAROUSEL_ALBUM" else "Post",
+                          "texte": (x.get("caption") or "")[:1200], "at": x.get("timestamp", ""), "lien": x.get("permalink", ""),
+                          "image": (x.get("thumbnail_url") if video else x.get("media_url")) or "", "appli": str(x["id"]) in connus})
+        for x in fb or []:
+            court = str(x["id"]).split("_")[-1]
+            items.append({"id": x["id"], "ou": "facebook", "type": "Post", "texte": (x.get("message") or "")[:1200], "at": x.get("created_time", ""),
+                          "lien": x.get("permalink_url", ""), "image": x.get("full_picture", ""), "appli": str(x["id"]) in connus or any(c.split("_")[-1] == court for c in connus)})
+        # garde ce qui a disparu de la lecture : stories passées, ou réseau momentanément illisible
+        vus = {i["id"] for i in items}
+        rates = {"instagram"} if ig is None else set()
+        if fb is None:
+            rates.add("facebook")
+        for o in (anciens.get(k) or {}).get("items") or []:
+            if o["id"] not in vus and (o.get("type") == "Story" or o.get("ou") in rates):
+                items.append({**o, "image": "" if o.get("type") == "Story" else o.get("image", "")})
+        items = sorted((i for i in items if i["at"] >= limite[:10]), key=lambda i: i["at"], reverse=True)[:120]
+        out[k] = {"items": items, "at": now.isoformat(timespec="seconds"), "soucis": soucis}
+    return out
+
+
 def main():
     now = datetime.datetime.now(PARIS)
     tok = agency.login()
@@ -142,6 +182,13 @@ def main():
     except Exception as e:
         log(erreur_meta=str(e)); log(resume={"publies": 0, "erreurs": 1, "probleme_acces": str(e)})
         return 2
+
+    try:  # ce qui est déjà en ligne, pour que Juliana et le robot évitent les doublons (ne bloque jamais la publication)
+        for k, doc in lire_publies(acc, posts, data.get("publies") or {}, now).items():
+            agency.put(tok, "publies", k, doc)
+            log(lu=k, instagram=sum(i["ou"] == "instagram" for i in doc["items"]), facebook=sum(i["ou"] == "facebook" for i in doc["items"]), soucis=doc["soucis"])
+    except Exception as e:
+        log(attention="lecture des publications impossible : " + str(e)[:200])
 
     publies = erreurs = 0
     for pid, p in sorted(posts.items(), key=lambda kv: (kv[1].get("date") or "", kv[1].get("time") or "")):
